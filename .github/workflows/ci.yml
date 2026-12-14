@@ -69,7 +69,7 @@ jobs:
       - run: docker build -t "$IMAGE" .
       - name: debug setuptools (temporaire)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image -q --format json --list-all-pkgs --scanners vuln "$IMAGE" | jq -c '.Results[] | select(.Type=="python-pkg") | {Target, Class, p: [.Packages[]? | select(.Name=="setuptools") | {Version, FilePath, Layer: .Layer.CreatedBy, Id: .Identifier.PURL}], v: [.Vulnerabilities[]? | {PkgName, InstalledVersion, Layer: .Layer.CreatedBy, PkgIdentifier}]}' | grep -v '"p":\[\],"v":\[\]'
+          docker run --rm --user 0 --entrypoint sh "$IMAGE" -c 'grep -rIl -E "setuptools *(==|-)70\.3\.0" /usr /app /opt /root /home 2>/dev/null; find / \( -path /proc -o -path /sys \) -prune -o \( -name "*.egg" -o -name "*requirements*.txt" -o -name "*.lock" -o -name "Pipfile*" -o -name "*.jar" -o -name "sbom*" -o -name "*.spdx*" -o -name "*.cdx*" \) -print 2>/dev/null'
       - name: SBOM (Syft)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
