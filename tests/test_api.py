@@ -338,3 +338,20 @@ def test_security_headers_and_docs_switch(tmp_path):
 
     closed, _ = make_client(tmp_path / "prod", docs=False)
     assert closed.get("/docs").status_code == 404 and closed.get("/openapi.json").status_code == 404
+
+
+def test_metrics_need_token_and_count_jobs(tmp_path):
+    token = "m" * 32
+    client, _ = make_client(tmp_path, metrics_token=token)
+    h = auth(client, "op@x.ma")
+    assert upload(client, h, png_bytes()).status_code == 202
+    assert client.get("/metrics").status_code == 404
+    assert client.get("/metrics", headers={"Authorization": "Bearer " + "x" * 32}).status_code == 404
+    body = client.get("/metrics", headers={"Authorization": f"Bearer {token}"}).text
+    assert 'anonymizer_jobs{kind="image",status="done"} 1.0' in body
+    assert 'anonymizer_detection_score_bucket{category="face",le="1.0"} 1.0' in body
+    assert 'anonymizer_audit_events_total{action="auth.login",outcome="ok"}' in body
+    assert "@" not in body  # aucune donnée personnelle (emails)
+
+    closed, _ = make_client(tmp_path / "b")  # sans jeton configuré : pas de route
+    assert closed.get("/metrics", headers={"Authorization": "Bearer "}).status_code == 404

@@ -1,5 +1,6 @@
 """API FastAPI (EF1, EF4, EF6, EF7, EF9). Lancer : uvicorn anonymizer.service.app:app"""
 
+import hmac
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -7,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,6 +19,7 @@ from ..pdf import render_pdf
 from .context import Context
 from .db import ROLES, Job, Media, User, audit, now
 from .jobs import MAX_REVIEW_BOXES, apply_review, job_dir, run_job
+from .metrics import DbCollector
 from .security import LoginThrottle, hash_password, make_token, read_token, verify_password
 from .settings import Settings, from_env
 
@@ -108,6 +111,17 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
     @app.get("/healthz")
     def healthz():
         return {"status": "ok"}
+
+    registry = CollectorRegistry(auto_describe=False)
+    registry.register(DbCollector(ctx.Session))
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics(request: Request):
+        # 404 dans tous les cas d'échec : la route ne se révèle pas sans le bon jeton.
+        given = request.headers.get("authorization", "").encode()
+        if not settings.metrics_token or not hmac.compare_digest(given, f"Bearer {settings.metrics_token}".encode()):
+            raise HTTPException(404)
+        return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
     @app.post("/auth/token")
     def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], s: DB, request: Request):

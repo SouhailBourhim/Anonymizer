@@ -1,0 +1,11 @@
+# Collecte de /metrics de l'API toutes les 30 s. Le jeton vient d'un secret Compose, jamais du dépôt.
+global:
+  scrape_interval: 30s
+scrape_configs:
+  - job_name: anonymizer
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ["api:8000"]
+rule_files: [/etc/prometheus/alerts.yml]

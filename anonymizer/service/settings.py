@@ -18,12 +18,16 @@ class Settings:
     max_upload_bytes: int = 200 * 2**20
     retention_days: int = 7
     docs: bool = True  # /docs et /openapi.json ; désactivés dans le conteneur (surface réduite)
+    metrics_token: str = ""  # jeton Bearer de /metrics (Prometheus) ; vide = route absente
 
 
 def from_env() -> Settings:
     secret = os.environ.get("ANON_JWT_SECRET", "")
     if len(secret) < 32:
         raise RuntimeError("ANON_JWT_SECRET doit être défini (au moins 32 caractères)")
+    metrics_token = os.environ.get("ANON_METRICS_TOKEN", "")
+    if metrics_token and len(metrics_token) < 32:
+        raise RuntimeError("ANON_METRICS_TOKEN : au moins 32 caractères")
     env = os.environ.get
     policy = env("ANON_POLICY")
     return Settings(
@@ -38,4 +42,5 @@ def from_env() -> Settings:
         max_upload_bytes=int(env("ANON_MAX_UPLOAD_MB", "200")) * 2**20,
         retention_days=int(env("ANON_RETENTION_DAYS", "7")),
         docs=env("ANON_DOCS", "1") == "1",
+        metrics_token=metrics_token,
     )

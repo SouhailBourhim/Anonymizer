@@ -26,6 +26,7 @@ service = [
     "celery[redis]>=5.3",
     "pyjwt>=2.8",
     "argon2-cffi>=23.1",
+    "prometheus-client>=0.20",
 ]
 # RapidOCR tire `opencv-python`, qui partage le dossier cv2 avec la version headless : même borne < 5.
 ocr = ["rapidocr_onnxruntime>=1.2", "opencv-python>=4.8,<5"]
@@ -45,6 +46,7 @@ dev = [
 [project.scripts]
 anonymize = "anonymizer.cli:main"
 anonymize-eval = "anonymizer.evaluate:main"
+anonymize-attack = "anonymizer.attacks:main"
 
 [tool.setuptools.packages.find]
 include = ["anonymizer*"]
