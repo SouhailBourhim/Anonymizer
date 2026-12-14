@@ -9,6 +9,7 @@ data/*
 !data/*.dvc
 !data/README.md
 out/
+var/
 
 # Poids des modèles : récupérés par `python -m anonymizer.models`
 models/*.onnx

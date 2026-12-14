@@ -1,4 +1,5 @@
-"""Texte sensible : règles regex validées (EF2). Le moteur OCR est injecté (PaddleOCR au sprint 3)."""
+"""Texte sensible : OCR + règles regex validées (EF2). Moteur OCR injectable ; par défaut RapidOCR
+(modèles PaddleOCR en ONNX, sans paddlepaddle)."""
 
 import re
 from collections.abc import Callable
@@ -40,6 +41,24 @@ def find_sensitive(text: str) -> list[tuple[str, str]]:
 
 
 OcrEngine = Callable[[np.ndarray], list[tuple[str, tuple[int, int, int, int], float]]]
+
+
+def rapid_ocr() -> OcrEngine:
+    """Lève ImportError si l'extra `ocr` n'est pas installé."""
+    from rapidocr_onnxruntime import RapidOCR
+
+    engine = RapidOCR()
+
+    def run(img: np.ndarray):
+        result, _ = engine(img)
+        lines = []
+        for points, text, score in result or []:
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            x0, y0 = int(min(xs)), int(min(ys))
+            lines.append((text, (x0, y0, int(max(xs)) - x0, int(max(ys)) - y0), float(score)))
+        return lines
+
+    return run
 
 
 class OcrTextDetector:
