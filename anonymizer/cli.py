@@ -1,4 +1,4 @@
-"""anonymize IMAGE|DOSSIER [-o out] [--policy configs/policy.yaml]  (EF1 : image ou lot)"""
+"""anonymize IMAGE|VIDEO|DOSSIER [-o out] [--policy configs/policy.yaml] [--pdf]  (EF1, EF4)"""
 
 import argparse
 import sys
@@ -7,10 +7,12 @@ from pathlib import Path
 from .detectors.factory import build_detectors
 from .inputs import InvalidInput
 from .models import MODELS_DIR
+from .pdf import render_pdf
 from .pipeline import process_file
 from .policy import load_policy
+from .video import anonymize_video
 
-EXTENSIONS = {".jpg", ".jpeg", ".png"}
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".mp4"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--policy", type=Path, default=None)
     p.add_argument("--models-dir", type=Path, default=MODELS_DIR)
     p.add_argument("--no-ocr", action="store_true", help="ne pas chercher de texte sensible")
+    p.add_argument("--pdf", action="store_true", help="écrire aussi le rapport en PDF")
     args = p.parse_args(argv)
 
     policy = load_policy(args.policy)
@@ -40,12 +43,15 @@ def main(argv: list[str] | None = None) -> int:
     for src in files:
         rel = src.relative_to(root)
         dst = args.out / rel.with_name(f"{rel.stem}.anon{rel.suffix.lower()}")
+        process = anonymize_video if src.suffix.lower() == ".mp4" else process_file
         try:
-            r = process_file(src, dst, detectors, verifiers, policy)
+            r = process(src, dst, detectors, verifiers, policy)
         except InvalidInput as e:
             rejected += 1
             print(f"REJETÉ  {rel} : {e}")
             continue
+        if args.pdf:
+            dst.with_name(f"{rel.stem}.report.pdf").write_bytes(render_pdf(r))
         residual += r["verification"]["residual"]
         review += r["summary"]["needs_review"]
         print(f"OK      {rel} : {r['summary']['by_status'] or 'rien détecté'}")

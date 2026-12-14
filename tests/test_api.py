@@ -26,7 +26,7 @@ def png_bytes(h=60, w=80) -> bytes:
     return buf.getvalue()
 
 
-def make_client(tmp_path, verifier=None, **overrides):
+def make_client(tmp_path, verifier=None, dets=(FACE,), **overrides):
     settings = Settings(
         jwt_secret="x" * 32,
         database_url=f"sqlite:///{tmp_path / 'app.db'}",
@@ -34,7 +34,7 @@ def make_client(tmp_path, verifier=None, **overrides):
         eager=True,
         **overrides,
     )
-    det = FakeDetector([FACE], "fake-face", only_if_visible=True)
+    det = FakeDetector(list(dets), "fake-face", only_if_visible=True)
     ctx = Context(settings, detectors=[det], verifiers=[verifier or det])
     with ctx.Session() as s:
         for email, role in [("op@x.ma", "operator"), ("op2@x.ma", "operator"),
@@ -173,3 +173,98 @@ def test_audit_log_has_no_file_names(api):
     actions = [r.action for r in rows]
     assert {"auth.login", "job.create", "job.process", "job.download"} <= set(actions)
     assert not any("Dupont" in str(r.object_id) for r in rows)
+
+
+GREY_FACE = ("face", (10, 10, 20, 20), 0.45)  # entre les seuils bas (0.3) et haut (0.6)
+
+
+def test_low_confidence_needs_review_then_approve_with_extra_box(tmp_path):
+    client, ctx = make_client(tmp_path, dets=(GREY_FACE,))
+    op, dpo = auth(client, "op@x.ma"), auth(client, "dpo@x.ma")
+    job_id = upload(client, op, png_bytes()).json()["id"]
+    assert client.get(f"/jobs/{job_id}", headers=op).json()["status"] == "review"
+    r = client.get(f"/jobs/{job_id}/result", headers=op)
+    assert r.status_code == 409 and "revue" in r.json()["detail"]
+    assert client.get("/review/jobs", headers=op).status_code == 403  # opérateur : pas relecteur
+
+    queue = client.get("/review/jobs", headers=dpo).json()
+    assert [j["id"] for j in queue] == [job_id]
+    media = queue[0]["media"][0]
+    assert [d["status"] for d in media["detections"]] == ["review"]
+    preview = client.get(f"/review/jobs/{job_id}/media/{media['id']}", headers=dpo)
+    assert preview.status_code == 200 and preview.content.startswith(b"\x89PNG")
+    assert not np.array(Image.open(io.BytesIO(preview.content)))[10:30, 10:30].any()  # déjà masqué
+
+    body = {"decision": "approve", "add": {str(media["id"]): [[50, 40, 10, 10]]}}
+    r = client.post(f"/review/jobs/{job_id}", json=body, headers=dpo)
+    assert r.json() == {"id": job_id, "status": "done", "added": 1}
+
+    img = np.array(Image.open(io.BytesIO(client.get(f"/jobs/{job_id}/result", headers=op).content)))
+    assert not img[40:50, 50:60].any()  # zone ajoutée par le relecteur
+    assert img[0:5, 0:5].all()
+    report = client.get(f"/jobs/{job_id}/report", headers=op).json()
+    assert report["review"]["decision"] == "approve" and report["review"]["added"] == 1
+    assert report["detections"][-1]["category"] == "manual"
+    pdf = client.get(f"/jobs/{job_id}/report.pdf", headers=op)
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+    with ctx.Session() as s:
+        assert "review.approve" in [a.action for a in s.scalars(select(AuditLog))]
+
+
+def test_review_guards_and_reject(tmp_path):
+    client, _ = make_client(tmp_path, dets=(GREY_FACE,))
+    admin, dpo = auth(client, "admin@x.ma"), auth(client, "dpo@x.ma")
+    job_id = upload(client, admin, png_bytes()).json()["id"]
+    # Séparation des tâches : l'auteur du job ne le relit pas.
+    assert client.get("/review/jobs", headers=admin).json() == []
+    assert client.post(f"/review/jobs/{job_id}", json={"decision": "approve"},
+                       headers=admin).status_code == 403
+
+    mid = client.get("/review/jobs", headers=dpo).json()[0]["media"][0]["id"]
+    for bad in ([[500, 500, 10, 10]], [[0, 0, 0, 10]]):
+        r = client.post(f"/review/jobs/{job_id}", json={"decision": "approve", "add": {mid: bad}},
+                        headers=dpo)
+        assert r.status_code == 422
+    assert client.get(f"/jobs/{job_id}", headers=dpo).json()["status"] == "review"
+
+    r = client.post(f"/review/jobs/{job_id}", json={"decision": "reject"}, headers=dpo)
+    assert r.json()["status"] == "rejected"
+    assert client.get(f"/jobs/{job_id}/result", headers=admin).status_code == 409
+    assert client.post(f"/review/jobs/{job_id}", json={"decision": "approve"},
+                       headers=dpo).status_code == 409  # déjà décidé
+
+
+def test_review_page_is_served_with_strict_headers(api):
+    client, _ = api
+    page = client.get("/review")
+    assert page.status_code == 200 and "revue manuelle" in page.text
+    assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+    assert client.get("/review/app.js").headers["content-type"].startswith("text/javascript")
+
+
+def test_video_job(api, tmp_path):
+    import cv2
+
+    client, _ = api
+    h = auth(client, "op@x.ma")
+    path = tmp_path / "clip.mp4"
+    w = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 10, (80, 60))
+    for _ in range(12):
+        w.write(white(60, 80))
+    w.release()
+    job_id = upload(client, h, path.read_bytes(), "clip.mp4").json()["id"]
+
+    job = client.get(f"/jobs/{job_id}", headers=h).json()
+    assert (job["kind"], job["status"]) == ("video", "done")
+    out = tmp_path / "out.mp4"
+    out.write_bytes(client.get(f"/jobs/{job_id}/result", headers=h).content)
+    cap = cv2.VideoCapture(str(out))
+    frames = []
+    while (f := cap.read())[0]:
+        frames.append(f[1])
+    cap.release()
+    assert len(frames) == 12
+    assert all(f[12:28, 12:28].max() < 40 for f in frames)  # visage masqué sur chaque image
+    report = client.get(f"/jobs/{job_id}/report", headers=h).json()
+    assert report["input"]["frames"] == 12 and len(report["tracks"]) == 1
+    assert client.get(f"/jobs/{job_id}/report.pdf", headers=h).content.startswith(b"%PDF")

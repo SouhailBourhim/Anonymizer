@@ -11,7 +11,7 @@ from .policy import status_for
 from .report import build_report, write_report
 
 
-def _verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
+def verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
     return [
         d
         for v in verifiers
@@ -31,11 +31,11 @@ def anonymize(img: np.ndarray, detectors: list[Detector], verifiers: list[Detect
             apply(out, d.box, d.method, policy["padding"])
 
     # Vérification croisée : ce qu'un détecteur voit encore est recouvert d'une boîte noire.
-    caught = _verify(out, verifiers, policy)
+    caught = verify(out, verifiers, policy)
     for d in caught:
         d.status, d.method = "remasked", "box"
         apply(out, d.box, "box", policy["padding"])
-    residual = _verify(out, verifiers, policy) if caught else []
+    residual = verify(out, verifiers, policy) if caught else []
     return out, detections, caught, residual
 
 

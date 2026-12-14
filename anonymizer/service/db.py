@@ -29,9 +29,9 @@ class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    kind: Mapped[str] = mapped_column(String(10))  # image | zip
+    kind: Mapped[str] = mapped_column(String(10))  # image | zip | video
     input_ext: Mapped[str] = mapped_column(String(5))
-    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued|running|done|failed
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued|running|review|done|blocked|rejected|failed
     error: Mapped[str | None]
     summary: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=now)
