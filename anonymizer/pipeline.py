@@ -6,9 +6,17 @@ import numpy as np
 from .detectors import Detection, Detector
 from .inputs import load_image
 from .metadata import save_clean, sensitive_metadata
-from .methods import apply
+from .methods import apply, padded_box
 from .policy import status_for
 from .report import build_report, write_report
+
+
+def _blacked_out(img, box, share: float = 0.9) -> bool:
+    """Une boîte noire ne cache rien : un vérificateur qui la prend pour une plaque n'est pas une fuite.
+    Un flou ou une pixellisation ne sont jamais noirs : eux restent contrôlés."""
+    x0, y0, x1, y1 = padded_box(box, img.shape, 0.0)
+    roi = img[y0:y1, x0:x1]
+    return roi.size == 0 or float((roi == 0).all(axis=2).mean()) >= share
 
 
 def verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
@@ -16,7 +24,7 @@ def verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
         d
         for v in verifiers
         for d in v.detect(img)
-        if d.score >= policy["thresholds"][d.category]["low"]
+        if d.score >= policy["thresholds"][d.category]["low"] and not _blacked_out(img, d.box)
     ]
 
 

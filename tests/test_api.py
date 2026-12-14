@@ -134,9 +134,23 @@ def test_zip_job(api):
     ]
 
 
+class NewFindEachTime:
+    """Vérificateur qui trouve à chaque passage une nouvelle région encore visible."""
+
+    name = "cycling"
+
+    def __init__(self, boxes):
+        self.boxes = list(boxes)
+
+    def detect(self, img):
+        from anonymizer.detectors import Detection
+
+        return [Detection("face", self.boxes.pop(0), 0.9, self.name)] if self.boxes else []
+
+
 def test_residual_blocks_download(tmp_path):
-    always = FakeDetector([FACE], "always")  # voit encore le visage même masqué
-    client, _ = make_client(tmp_path, verifier=always)
+    cycling = NewFindEachTime([(40, 10, 10, 10), (60, 40, 10, 10)])
+    client, _ = make_client(tmp_path, verifier=cycling)
     h = auth(client, "op@x.ma")
     job_id = upload(client, h, png_bytes()).json()["id"]
     assert client.get(f"/jobs/{job_id}", headers=h).json()["status"] == "blocked"

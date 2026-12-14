@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=10.3",
     "pyyaml>=6.0",
     "fpdf2>=2.7",  # rapport PDF (EF7)
+    "onnxruntime>=1.17",  # détecteur de plaques
 ]
 
 [project.optional-dependencies]
@@ -40,6 +41,7 @@ dev = [
 
 [project.scripts]
 anonymize = "anonymizer.cli:main"
+anonymize-eval = "anonymizer.evaluate:main"
 
 [tool.setuptools.packages.find]
 include = ["anonymizer*"]

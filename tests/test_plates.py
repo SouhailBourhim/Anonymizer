@@ -1,0 +1,100 @@
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+from conftest import FakeDetector, white
+
+from anonymizer.detectors.plate import decode, letterbox, tiles
+from anonymizer.detectors.text import OcrTextDetector, plate_ma
+from anonymizer.evaluate import evaluate
+from anonymizer.models import PLATE
+from anonymizer.policy import load_policy
+
+
+@pytest.mark.parametrize("text", [
+    "12345 | 1 | 6", "12345|6", "12345 - ب - 6", "1234 I 26", "12345-6", "8765 A 1",
+    "WW 123456", "123456WW", "12 CD 34", "123-CMD-1",
+])
+def test_moroccan_plate_formats(text):
+    assert plate_ma(text)
+
+
+@pytest.mark.parametrize("text", [
+    "14/12/2026", "Tel: 06 12 34 56 78", "2026", "Reunion budget mardi", "12345", "AB123456",
+    "Facture 12345 - 6 articles",
+])
+def test_not_a_plate(text):
+    assert not plate_ma(text)
+
+
+def test_ocr_detector_tags_plates_and_text():
+    def ocr(img):
+        return [("12345 | 1 | 6", (5, 5, 50, 12), 0.9), ("a@b.ma", (5, 30, 50, 12), 0.9),
+                ("Bonjour", (5, 50, 50, 12), 0.9)]
+
+    dets = OcrTextDetector(ocr).detect(white())
+    assert [(d.category, d.label) for d in dets] == [("plate", "plaque-ma"), ("text", "email")]
+
+
+def test_letterbox_and_decode_round_trip():
+    img = np.zeros((300, 1200, 3), np.uint8)
+    blob, r, dx, dy = letterbox(img)
+    assert blob.shape == (1, 3, 640, 640) and dx == 0 and dy > 0
+    # Une plaque à (600, 150) de 200 x 50 dans l'image d'origine, telle que le modèle la sortirait.
+    cx, cy, w, h = 600 * r + dx, 150 * r + dy, 200 * r, 50 * r
+    out = np.zeros((1, 5, 3), np.float32)
+    out[0, :, 0] = [cx, cy, w, h, 0.8]
+    out[0, :, 1] = [10, 10, 5, 5, 0.1]  # sous le seuil
+    boxes, scores = decode(out, r, dx, dy, 0.3)
+    assert scores == [pytest.approx(0.8)]
+    assert np.allclose(boxes[0], [500, 125, 200, 50], atol=1)
+
+
+def test_tiles_cover_the_whole_image():
+    h, w, size = 2400, 3300, 1280
+    covered = np.zeros((h, w), bool)
+    for x, y, tw, th in tiles(h, w, size):
+        assert tw <= size and th <= size and x + tw <= w and y + th <= h
+        covered[y : y + th, x : x + tw] = True
+    assert covered.all()
+
+
+def _dataset(root: Path, n: int = 3):
+    (root / "images").mkdir(parents=True)
+    (root / "labels").mkdir()
+    for i in range(n):
+        cv2.imwrite(str(root / "images" / f"{i}.png"), white(100, 100))
+        # face à (10, 10, 20, 20) et plaque à (60, 70, 30, 10), format YOLO normalisé
+        (root / "labels" / f"{i}.txt").write_text("0 0.2 0.2 0.2 0.2\n1 0.75 0.75 0.3 0.1\n")
+
+
+def test_evaluate_recall_and_misses(tmp_path):
+    _dataset(tmp_path)
+    face_only = FakeDetector([("face", (10, 10, 20, 20), 0.9)], only_if_visible=True)
+    m = evaluate(tmp_path, [face_only], [face_only], load_policy(), ["face", "plate"])
+    assert m["by_category"]["face"] == {"n": 3, "protected": 3, "recall": 1.0}
+    assert m["by_category"]["plate"]["recall"] == 0.0
+    assert m["recall"] == 0.5 and len(m["misses"]) == 3
+
+    both = FakeDetector([("face", (10, 10, 20, 20), 0.9), ("plate", (60, 70, 30, 10), 0.45)],
+                        only_if_visible=True)
+    m = evaluate(tmp_path, [both], [both], load_policy(), ["face", "plate"])
+    assert m["recall"] == 1.0  # la zone grise est masquée : elle compte comme protégée
+    assert 0 < m["over_masking"] < 0.5  # la marge de 15 % déborde un peu
+
+
+def test_real_plate_model_if_present():
+    path = Path("models") / PLATE["file"]
+    if not path.is_file():
+        pytest.skip("modèle de plaques absent (python -m anonymizer.models)")
+    from anonymizer.detectors.plate import YoloPlateDetector
+
+    img = np.full((480, 640, 3), 90, np.uint8)
+    cv2.rectangle(img, (220, 300), (420, 345), (255, 255, 255), -1)
+    cv2.rectangle(img, (220, 300), (420, 345), (0, 0, 0), 2)
+    cv2.putText(img, "12345 | 6", (238, 334), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2)
+    dets = YoloPlateDetector(path).detect(img)
+    assert len(dets) == 1 and dets[0].score > 0.5
+    x, y, w, h = dets[0].box
+    assert abs(x - 220) < 15 and abs(y - 300) < 15 and abs(w - 200) < 25 and abs(h - 45) < 15

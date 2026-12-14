@@ -15,6 +15,24 @@ PHONE_MA = re.compile(r"(?<![\w+])(?:\+212[\s.-]?|0)[5-7](?:[\s.-]?\d){8}(?!\d)"
 CIN = re.compile(r"\b[A-Z]{1,2}\d{5,6}\b")
 IBAN_CANDIDATE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,32}\b")
 
+# Plaques marocaines, lues par l'OCR (qui ne lit pas l'arabe : la lettre sort en « | », « 1 », « I »
+# ou disparaît). On exige que TOUTE la ligne soit une plaque, sinon les dates seraient masquées.
+_SEP = r"\s*[|/\\\-\[\]:.]\s*"
+_LETTER = r"(?:[\u0621-\u064A]|[A-Z]{1,2}|[|Il1!])"
+PLATE_MA = [
+    # Standard : 12345 | ب | 6  (série 1-5 chiffres, lettre, préfecture 1-2 chiffres)
+    re.compile(rf"\d{{1,5}}(?:{_SEP}{_LETTER}{_SEP}|{_SEP}|\s+{_LETTER}\s+)\d{{1,2}}"),
+    # Immatriculation provisoire : WW 123456
+    re.compile(r"(?:WW\s*-?\s*\d{4,6}|\d{4,6}\s*-?\s*WW)"),
+    # Corps diplomatique / consulaire : 12 CD 34, 123-CMD-1
+    re.compile(rf"\d{{1,4}}(?:{_SEP}|\s*)(?:CD|CMD|CC|PAT)(?:{_SEP}|\s*)\d{{1,3}}"),
+]
+
+
+def plate_ma(text: str) -> bool:
+    t = text.strip().upper()
+    return 4 <= len(t) <= 16 and any(rx.fullmatch(t) for rx in PLATE_MA)
+
 
 def iban_valid(s: str) -> bool:
     s = s.replace(" ", "").upper()
@@ -71,6 +89,9 @@ class OcrTextDetector:
     def detect(self, img: np.ndarray) -> list[Detection]:
         out = []
         for text, box, score in self._ocr(img):
+            if plate_ma(text):
+                out.append(Detection("plate", box, score, self.name, label="plaque-ma"))
+                continue
             labels = sorted({label for label, _ in find_sensitive(text)})
             if labels:
                 out.append(Detection("text", box, score, self.name, label=",".join(labels)))

@@ -51,3 +51,14 @@ def test_process_file_writes_clean_image_and_report(tmp_path):
     assert report["metadata"]["remaining_in_output"] == []
     assert report["input"]["sha256"] != report["output"]["sha256"]
     assert "photo" not in json.dumps(report)  # pas de nom de fichier dans le rapport
+
+
+def test_verifier_seeing_a_black_box_is_not_a_leak():
+    # Un vérificateur qui « voit » une plaque dans le rectangle noir ne doit ni remasquer ni bloquer.
+    from anonymizer.pipeline import anonymize
+    from anonymizer.policy import load_policy
+
+    det = FakeDetector([("plate", (20, 20, 40, 15), 0.9)])
+    sees_black = FakeDetector([("plate", (22, 21, 36, 13), 0.8)])  # voit toujours, même masqué
+    _, _, caught, residual = anonymize(white(), [det], [sees_black], load_policy())
+    assert caught == [] and residual == []

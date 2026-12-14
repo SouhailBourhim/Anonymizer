@@ -3,15 +3,16 @@
 Service qui détecte les éléments identifiants (visages, plaques, texte sensible), les masque selon
 une politique configurable, supprime les métadonnées et produit un rapport d'audit.
 
-**État : sprints 1–4** — CLI, API avec rôles, lots ZIP, OCR, vidéo avec suivi, revue manuelle,
-rapport PDF. Plaques, MLOps : voir le plan.
+**État : sprints 1–5** — CLI, API avec rôles, lots ZIP, OCR, vidéo avec suivi, revue manuelle,
+rapport PDF, plaques (dont format marocain), mesure du rappel. MLOps : voir le plan.
 
 ## Installation
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
 pip install -e ".[dev,ocr]"
-python -m anonymizer.models        # télécharge YuNet dans models/ (hors Git), vérifie son SHA-256
+python -m anonymizer.models        # télécharge YuNet et le détecteur de plaques dans models/
+                                   # (hors Git) et vérifie leur SHA-256
 ```
 
 Sous Windows, placer le projet dans un chemin court (par ex. `C:\dev\projet8`) : au-delà de
@@ -76,16 +77,33 @@ retirer. Le journal d'audit ne contient que des identifiants.
 | EF1 import image / dossier / ZIP | fait : type réel, taille, dimensions ; ZIP protégé (traversée, bombe, nombre) |
 | EF2 visages | YuNet (OpenCV Zoo) ; RetinaFace prévu au sprint 5 |
 | EF4 vidéo | MP4 ; suivi IoU, interpolation des trous, marge de 0,5 s avant/après chaque piste, vérification de chaque image ; son supprimé |
-| EF2 plaques | sprint 5 (YOLO fine-tuné, format marocain) |
+| EF2 plaques | YOLOv11n plaques (ONNX, tuiles pour les petites plaques) + OCR au format marocain (standard, WW, CD) en second avis ; fine-tuning marocain : `training/train_plates.py` |
 | EF2 texte sensible | RapidOCR + règles (email, téléphone MA, CIN, IBAN mod 97) ; noms (NER) à venir |
 | EF3 politique par type | `box` (défaut), `pixelate`, `blur` (fort + bruit) |
 | EF5 métadonnées | réencodage sans métadonnées + vérification |
 | EF6 faible confiance | zone grise masquée **et** job mis en revue ; page `/review` (DPO, admin) |
 | EF7 rapport | JSON et PDF : empreintes SHA-256, modèles, seuils, détections, décision de revue |
 | EF9 auth, rôles, audit | JWT, Argon2, 4 rôles, accès limité au propriétaire, journal d'audit |
-| Vérification croisée | YuNet, Haar et OCR relancés sur la sortie, résidu remasqué |
+| Vérification croisée | YuNet, Haar, YOLO plaques et OCR relancés sur la sortie, résidu remasqué |
+| Rappel > 98 % | `anonymize-eval` : part des zones annotées réellement masquées, code 1 sous le seuil |
+
+## Mesurer le rappel
+
+```bash
+anonymize-eval data/eval/ --classes face,plate,text --min-recall 0.98 -o metrics.json
+```
+
+`data/eval/images/` et `data/eval/labels/` (format YOLO). Une zone annotée compte comme protégée si
+90 % de sa surface est masquée. Le rapport donne le rappel par catégorie, les zones manquées et
+la part de masquage hors annotations (coût en utilité).
 
 ## Limites connues
+
+- Le détecteur de plaques est un modèle public (morsetechlab, licence **AGPL-3.0**, révision figée)
+  entraîné sur des plaques variées, pas spécifiquement marocaines, et ses métriques publiées sont
+  surestimées (fuite entre entraînement et test signalée par l'auteur). Le fine-tuning marocain
+  (`training/train_plates.py`) et la mesure sur un jeu marocain annoté restent à faire.
+- Les visages restent détectés par YuNet + Haar : RetinaFace n'est pas intégré.
 
 - Vidéo : environ 0,5 s par image sur CPU avec l'OCR (détection et vérification de chaque image).
   Une vidéo de 10 minutes prend donc plus d'une heure ; prévoir un GPU ou `--no-ocr`.
