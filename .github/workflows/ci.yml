@@ -67,6 +67,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t "$IMAGE" .
+      - name: debug setuptools (temporaire)
+        run: docker run --rm --entrypoint sh "$IMAGE" -c 'find / \( -path /proc -o -path /sys \) -prune -o \( -iname "setuptools*" -o -name "*.whl" \) -print 2>/dev/null | grep -v "site-packages/setuptools/"'
       - name: SBOM (Syft)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
