@@ -14,6 +14,15 @@ YUNET = {
     "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
 }
 
+# YOLOv11n fine-tuné plaques (licence AGPL-3.0). Révision Hub figée ; empreinte = oid LFS publié.
+PLATE = {
+    "file": "license-plate-finetune-v1n.onnx",
+    "url": "https://huggingface.co/morsetechlab/yolov11-license-plate-detection/resolve/"
+    "251a30d7daedca065f56e04b0af04052c907c68f/license-plate-finetune-v1n.onnx",
+    "sha256": "693133a1db97a3ba1e90068986f80afb72c3fcddb681e57181a89a9a3dc351d6",
+}
+ALL = (YUNET, PLATE)
+
 
 def _check(path: Path, spec: dict) -> None:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -41,5 +50,6 @@ def fetch(spec: dict = YUNET, dest_dir: Path = MODELS_DIR) -> Path:
 
 
 if __name__ == "__main__":
-    path = fetch(dest_dir=Path(sys.argv[1]) if len(sys.argv) > 1 else MODELS_DIR)
-    print(f"{path} ({hashlib.sha256(path.read_bytes()).hexdigest()})")
+    for spec in ALL:
+        path = fetch(spec, Path(sys.argv[1]) if len(sys.argv) > 1 else MODELS_DIR)
+        print(f"{path} ({hashlib.sha256(path.read_bytes()).hexdigest()})")

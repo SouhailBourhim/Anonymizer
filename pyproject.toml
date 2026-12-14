@@ -5,13 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "anonymizer"
 version = "0.1.0"
-description = "Anonymisation automatique d'images : visages, plaques, texte sensible, métadonnées"
+description = "Anonymisation automatique d'images et de vidéos : visages, plaques, texte sensible, métadonnées"
 requires-python = ">=3.11"
 dependencies = [
     "opencv-python-headless>=4.8,<5",  # OpenCV 5 retire CascadeClassifier (vérification croisée)
     "numpy>=1.26",
     "pillow>=10.3",
     "pyyaml>=6.0",
+    "fpdf2>=2.7",  # rapport PDF (EF7)
+    "onnxruntime>=1.17",  # détecteur de plaques
 ]
 
 [project.optional-dependencies]
@@ -39,9 +41,13 @@ dev = [
 
 [project.scripts]
 anonymize = "anonymizer.cli:main"
+anonymize-eval = "anonymizer.evaluate:main"
 
 [tool.setuptools.packages.find]
 include = ["anonymizer*"]
+
+[tool.setuptools.package-data]
+"anonymizer.service" = ["static/*"]
 
 [tool.ruff]
 line-length = 100

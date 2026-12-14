@@ -7,7 +7,7 @@ from . import Detection
 
 
 class YuNetFaceDetector:
-    """Détecteur principal du MVP (OpenCV Zoo). RetinaFace le remplacera au sprint 5."""
+    """Détecteur principal (OpenCV Zoo), léger et sans dépendance de plus."""
 
     name = "yunet-2023mar"
 

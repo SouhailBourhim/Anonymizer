@@ -6,17 +6,25 @@ import numpy as np
 from .detectors import Detection, Detector
 from .inputs import load_image
 from .metadata import save_clean, sensitive_metadata
-from .methods import apply
+from .methods import apply, padded_box
 from .policy import status_for
 from .report import build_report, write_report
 
 
-def _verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
+def _blacked_out(img, box, share: float = 0.9) -> bool:
+    """Une boîte noire ne cache rien : un vérificateur qui la prend pour une plaque n'est pas une fuite.
+    Un flou ou une pixellisation ne sont jamais noirs : eux restent contrôlés."""
+    x0, y0, x1, y1 = padded_box(box, img.shape, 0.0)
+    roi = img[y0:y1, x0:x1]
+    return roi.size == 0 or float((roi == 0).all(axis=2).mean()) >= share
+
+
+def verify(img, verifiers: list[Detector], policy: dict) -> list[Detection]:
     return [
         d
         for v in verifiers
         for d in v.detect(img)
-        if d.score >= policy["thresholds"][d.category]["low"]
+        if d.score >= policy["thresholds"][d.category]["low"] and not _blacked_out(img, d.box)
     ]
 
 
@@ -31,11 +39,11 @@ def anonymize(img: np.ndarray, detectors: list[Detector], verifiers: list[Detect
             apply(out, d.box, d.method, policy["padding"])
 
     # Vérification croisée : ce qu'un détecteur voit encore est recouvert d'une boîte noire.
-    caught = _verify(out, verifiers, policy)
+    caught = verify(out, verifiers, policy)
     for d in caught:
         d.status, d.method = "remasked", "box"
         apply(out, d.box, "box", policy["padding"])
-    residual = _verify(out, verifiers, policy) if caught else []
+    residual = verify(out, verifiers, policy) if caught else []
     return out, detections, caught, residual
 
 
