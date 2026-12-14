@@ -16,7 +16,7 @@ COPY pyproject.toml README.md ./
 COPY anonymizer ./anonymizer
 COPY configs ./configs
 RUN pip install --no-cache-dir --upgrade pip "setuptools>=84.1" \
-    && pip install --no-cache-dir ".[service,ocr]" \
+    && pip install --no-cache-dir ".[service,ocr,ner]" \
     # Poids téléchargés et vérifiés (SHA-256) au build : rien à télécharger au démarrage.
     && python -m anonymizer.models /app/models \
     && mkdir -p /data/storage && chown -R app /data \

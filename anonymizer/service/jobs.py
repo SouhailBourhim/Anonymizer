@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from ..batch import UnsafeArchive, extract_images
-from ..inputs import InvalidInput
+from ..inputs import InvalidInput, load_image
 from ..metadata import save_clean
 from ..methods import apply
 from ..pipeline import process_file
@@ -18,12 +18,21 @@ from ..report import sha256, write_report
 from ..video import anonymize_video
 from .context import Context
 from .db import Job, Media, audit, now
+from .vault import seal
 
 log = logging.getLogger(__name__)
 
 
 def job_dir(ctx: Context, job_id: str) -> Path:
     return ctx.settings.storage_dir / "jobs" / job_id
+
+
+def original_path(root: Path, output_name: str) -> Path:
+    return root / "originals" / f"{output_name}.enc"
+
+
+def original_aad(job_id: str, output_name: str) -> str:
+    return f"{job_id}/{output_name}"
 
 
 def write_zip(root: Path) -> None:
@@ -60,6 +69,13 @@ def run_job(job_id: str, ctx: Context) -> None:
                     except InvalidInput:
                         rejected += 1
                         continue
+                    key = ctx.settings.originals_key
+                    if key and job.kind != "video":  # la revue vidéo n'ajoute pas de zone
+                        enc = original_path(root, name)
+                        enc.parent.mkdir(exist_ok=True)
+                        # PNG réencodé : pixels intacts, métadonnées (GPS, appareil) laissées dehors.
+                        png = cv2.imencode(".png", load_image(f)[0])[1].tobytes()
+                        enc.write_bytes(seal(key, png, original_aad(job_id, name)))
                     media.append(
                         Media(
                             job_id=job_id,
@@ -93,10 +109,12 @@ def run_job(job_id: str, ctx: Context) -> None:
             log.error("job %s : %s", job_id, type(e).__name__)  # pas de message : il peut citer un fichier
             job.status, job.error = "failed", "erreur interne"
         finally:
-            # Minimisation : les originaux ne sont pas conservés (EF8 optionnel, plus tard). La revue
-            # ne peut donc qu'ajouter des masques, jamais en retirer.
+            # Minimisation : aucun original en clair ne reste. Chiffrés (EF8), ils ne survivent que
+            # le temps de la revue. La revue ne peut qu'ajouter des masques, jamais en retirer.
             src.unlink(missing_ok=True)
             shutil.rmtree(root / "in", ignore_errors=True)
+            if job.status != "review":
+                shutil.rmtree(root / "originals", ignore_errors=True)
         audit(s, None, "job.process", job_id, job.status)
         s.commit()
 
@@ -148,6 +166,7 @@ def apply_review(job: Job, media: list[Media], decision: str, add: dict[int, lis
         m.report = report
     if job.kind == "zip":
         write_zip(root)
+    shutil.rmtree(root / "originals", ignore_errors=True)  # EF8 : la revue est close
     job.status = "done" if decision == "approve" else "rejected"
     job.summary = {**job.summary, "review": decision, "review_added": added}
     return added

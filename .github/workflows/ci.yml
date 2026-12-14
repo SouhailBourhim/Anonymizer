@@ -87,7 +87,9 @@ jobs:
           # Secrets jetables, propres à ce job.
           echo "ANON_JWT_SECRET=$(openssl rand -hex 32)" > .env
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
-          ANON_IMAGE="$IMAGE" docker compose up -d
+          echo "GRAFANA_PASSWORD=$(openssl rand -hex 16)" >> .env
+          echo "ANON_METRICS_TOKEN=$(openssl rand -hex 32)" >> .env
+          ANON_IMAGE="$IMAGE" docker compose --profile monitoring up -d
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8000/healthz && exit 0; sleep 2; done
           docker compose logs api; exit 1
       - name: Scan dynamique (OWASP ZAP baseline)
@@ -98,8 +100,18 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           cmd_options: -a -I
+      - name: Supervision (Prometheus collecte l'API, Grafana sert le tableau de bord)
+        run: |
+          set -a; . ./.env; set +a
+          prom() { docker compose exec -T prometheus wget -qO- "http://localhost:9090/api/v1/query?query=$1"; }
+          docker compose exec -T prometheus promtool check rules /etc/prometheus/alerts.yml
+          for i in $(seq 1 30); do prom 'up%7Bjob%3D%22anonymizer%22%7D' | grep -q '"1"\]' && break; sleep 5; done
+          prom 'up%7Bjob%3D%22anonymizer%22%7D' | grep -q '"1"\]' || { prom 'up'; exit 1; }
+          prom 'anonymizer_media_processing_seconds_count' | grep -q '"success"'
+          curl -fs http://127.0.0.1:3000/api/health
+          curl -fs -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3000/api/dashboards/uid/anonymizer | grep -q '"title":"Anonymizer"'
       - if: always()
-        run: docker compose logs --no-color > compose.log; docker compose down -v
+        run: docker compose --profile monitoring logs --no-color > compose.log; docker compose --profile monitoring down -v
       - name: Publier et signer (master)
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
         env:

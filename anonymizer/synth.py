@@ -22,6 +22,8 @@ FONT = cv2.FONT_HERSHEY_SIMPLEX
 NEUTRAL = ["Rapport mensuel", "Reunion budget mardi", "Salle B2", "Total 1250 DH",
            "Livraison prevue", "Page 3 sur 7", "Version 2.1", "Merci de votre visite"]
 FIRST = ["amine", "salma", "youssef", "khadija", "omar", "nadia", "karim", "laila"]
+LAST = ["BENNANI", "EL AMRANI", "TAZI", "ALAOUI", "BERRADA", "CHRAIBI", "IDRISSI", "FASSI"]
+STREETS = ["Ibn Sina", "Mohammed V", "Al Massira", "Hassan II", "Riad", "Zerktouni"]
 
 
 def _iban(rng: random.Random) -> str:
@@ -33,7 +35,7 @@ def _iban(rng: random.Random) -> str:
 
 
 def sensitive_line(rng: random.Random) -> str:
-    kind = rng.choice(["email", "phone", "cin", "iban"])
+    kind = rng.choice(["email", "phone", "cin", "iban", "nom", "adresse"])
     if kind == "email":
         return f"Contact: {rng.choice(FIRST)}.{rng.randint(1, 99)}@exemple.ma"
     if kind == "phone":
@@ -41,6 +43,10 @@ def sensitive_line(rng: random.Random) -> str:
         return "Tel: " + " ".join([digits[:2], digits[2:4], digits[4:6], digits[6:8], digits[8:]])
     if kind == "cin":
         return f"CIN {rng.choice(['AB', 'BE', 'K', 'J'])}{rng.randint(10_000, 999_999)}"
+    if kind == "nom":  # en capitales, comme sur une pièce d'identité : le NER seul les rate
+        return f"Nom : {rng.choice(LAST)} {rng.choice(FIRST).upper()}"
+    if kind == "adresse":
+        return f"{rng.randint(1, 250)}, {rng.choice(['rue', 'avenue', 'Hay', 'Bd'])} {rng.choice(STREETS)}"
     return f"IBAN {_iban(rng)}"
 
 

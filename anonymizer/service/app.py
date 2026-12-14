@@ -1,5 +1,6 @@
 """API FastAPI (EF1, EF4, EF6, EF7, EF9). Lancer : uvicorn anonymizer.service.app:app"""
 
+import hmac
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -7,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,9 +18,11 @@ from ..inputs import EXTENSION, sniff
 from ..pdf import render_pdf
 from .context import Context
 from .db import ROLES, Job, Media, User, audit, now
-from .jobs import MAX_REVIEW_BOXES, apply_review, job_dir, run_job
+from .jobs import MAX_REVIEW_BOXES, apply_review, job_dir, original_aad, original_path, run_job
+from .metrics import DbCollector
 from .security import LoginThrottle, hash_password, make_token, read_token, verify_password
 from .settings import Settings, from_env
+from .vault import unseal
 
 CHUNK = 2**20
 JOB_KIND = {"jpeg": "image", "png": "image", "zip": "zip", "mp4": "video"}
@@ -108,6 +112,17 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
     @app.get("/healthz")
     def healthz():
         return {"status": "ok"}
+
+    registry = CollectorRegistry(auto_describe=False)
+    registry.register(DbCollector(ctx.Session))
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics(request: Request):
+        # 404 dans tous les cas d'échec : la route ne se révèle pas sans le bon jeton.
+        given = request.headers.get("authorization", "").encode()
+        if not settings.metrics_token or not hmac.compare_digest(given, f"Bearer {settings.metrics_token}".encode()):
+            raise HTTPException(404)
+        return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
     @app.post("/auth/token")
     def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], s: DB, request: Request):
@@ -236,6 +251,7 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
                 # Les pistes vidéo n'ont pas de boîte unique : seules les images montrent des zones.
                 "detections": m.report.get("detections", []),
                 "tracks": m.report.get("tracks", []),
+                "original": original_path(job_dir(ctx, j.id), m.output_name).is_file(),
             } for m in job_media(s, j)],
         } for j in jobs]
 
@@ -250,6 +266,19 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
         # Sortie déjà anonymisée : le relecteur ne voit jamais l'original (supprimé).
         return FileResponse(job_dir(ctx, job.id) / "out" / m.output_name,
                             headers={"Cache-Control": "no-store"})
+
+    @app.get("/review/jobs/{job_id}/media/{media_id}/original")
+    def review_original(job_id: str, media_id: int, s: DB, user: Annotated[User, reviewer]):
+        """EF8 : l'original, déchiffré en mémoire, pour comparer. Chaque consultation est journalisée."""
+        job = reviewable(job_id, s, user)
+        m = s.get(Media, media_id)
+        enc = original_path(job_dir(ctx, job.id), m.output_name) if m and m.job_id == job.id else None
+        if enc is None or not enc.is_file() or settings.originals_key is None:
+            raise HTTPException(404, "original non conservé")
+        audit(s, user.id, "review.original", job.id)
+        s.commit()
+        data = unseal(settings.originals_key, enc.read_bytes(), original_aad(job.id, m.output_name))
+        return Response(data, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.post("/review/jobs/{job_id}")
     def review_job(job_id: str, body: ReviewIn, s: DB, user: Annotated[User, reviewer]):

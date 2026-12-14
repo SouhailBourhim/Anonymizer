@@ -1,0 +1,23 @@
+groups:
+  - name: anonymizer
+    rules:
+      # Un job bloqué = un visage, une plaque ou un texte encore lisible après remasquage.
+      - alert: JobBloque
+        expr: sum(anonymizer_jobs{status="blocked"}) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Résidu après remasquage : examiner le job bloqué"}
+      - alert: RevueEnRetard
+        expr: anonymizer_review_oldest_seconds > 86400
+        labels: {severity: warning}
+        annotations: {summary: "Un job attend sa revue depuis plus de 24 h"}
+      - alert: ForceBrute
+        expr: increase(anonymizer_audit_events_total{action="auth.login",outcome="throttled"}[15m]) > 10
+        labels: {severity: warning}
+        annotations: {summary: "Connexions freinées en série : tentative de force brute probable"}
+      # Dérive : part des détections sous 0,6 (zone grise) en hausse sur 7 jours.
+      - alert: DeriveScores
+        expr: |
+          sum(rate(anonymizer_detection_score_bucket{le="0.6"}[7d])) / sum(rate(anonymizer_detection_score_count[7d]))
+          > 1.5 * (sum(rate(anonymizer_detection_score_bucket{le="0.6"}[7d] offset 7d)) / sum(rate(anonymizer_detection_score_count[7d] offset 7d)))
+        labels: {severity: warning}
+        annotations: {summary: "Plus de détections incertaines qu'il y a une semaine : vérifier les seuils"}

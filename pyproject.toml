@@ -17,6 +17,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# NER : noms de personnes dans le texte (modèle français spaCy, licence LGPL-LR, empreinte figée).
+ner = [
+    "spacy>=3.8,<3.9",
+    "fr_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl#sha256=7d6ad14cd5078e53147bfbf70fb9d433c6a3865b695fda2657140bbc59a27e29",
+]
 service = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
@@ -26,6 +31,8 @@ service = [
     "celery[redis]>=5.3",
     "pyjwt>=2.8",
     "argon2-cffi>=23.1",
+    "prometheus-client>=0.20",
+    "cryptography>=42",
 ]
 # RapidOCR tire `opencv-python`, qui partage le dossier cv2 avec la version headless : même borne < 5.
 ocr = ["rapidocr_onnxruntime>=1.2", "opencv-python>=4.8,<5"]
@@ -45,6 +52,7 @@ dev = [
 [project.scripts]
 anonymize = "anonymizer.cli:main"
 anonymize-eval = "anonymizer.evaluate:main"
+anonymize-attack = "anonymizer.attacks:main"
 
 [tool.setuptools.packages.find]
 include = ["anonymizer*"]

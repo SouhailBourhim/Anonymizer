@@ -3,15 +3,20 @@
 Service qui détecte les éléments identifiants (visages, plaques, texte sensible), les masque selon
 une politique configurable, supprime les métadonnées et produit un rapport d'audit.
 
-**État : sprints 1–6** — CLI, API avec rôles, lots ZIP, OCR, vidéo avec suivi, revue manuelle,
-rapport PDF, plaques (dont format marocain), porte rappel en CI, MLflow, DVC, chaîne DevSecOps
-(SBOM, Trivy, ZAP, Cosign). Modèle de menaces : [docs/threat-model.md](docs/threat-model.md).
+**État : sprints 1–7** — CLI, API avec rôles, lots ZIP, OCR + NER, vidéo avec suivi, revue
+manuelle, originaux chiffrés (EF8), rapport PDF, plaques (dont format marocain), porte rappel en CI,
+MLflow, DVC, tests d'attaque, supervision Prometheus/Grafana, chaîne DevSecOps (SBOM, Trivy, ZAP,
+Cosign).
+
+Livrables : [rapport](docs/rapport.md) · [soutenance](docs/soutenance.pptx) ·
+[fiches modèles](docs/model-cards.md) · [note de conformité](docs/conformite.md) ·
+[modèle de menaces](docs/threat-model.md).
 
 ## Installation
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
-pip install -e ".[dev,ocr]"
+pip install -e ".[dev,ocr,ner]"    # ner : noms de personnes (spaCy, modèle français)
 python -m anonymizer.models        # télécharge YuNet et le détecteur de plaques dans models/
                                    # (hors Git) et vérifie leur SHA-256
 ```
@@ -60,7 +65,9 @@ uvicorn anonymizer.service.app:app --port 8000      # documentation : http://loc
 | `GET /jobs/{id}/result` | idem | fichier anonymisé, ou ZIP (fichiers + rapports) |
 | `GET /review/jobs` | dpo, admin | jobs à relire (sauf les siens) |
 | `POST /review/jobs/{id}` | dpo, admin | `approve` (avec zones à masquer en plus) ou `reject` |
+| `GET /review/jobs/{id}/media/{m}/original` | dpo, admin | original déchiffré (EF8), consultation journalisée |
 | `GET /review` | navigateur | page de revue manuelle |
+| `GET /metrics` | jeton `ANON_METRICS_TOKEN` | métriques Prometheus (absente sans jeton) |
 
 Le résultat n'est servi que pour un job `done` :
 - `review` : une détection est en zone grise (masquée quand même) ; un DPO ou un admin doit valider
@@ -69,7 +76,9 @@ Le résultat n'est servi que pour un job `done` :
 - `rejected` : refusé à la revue.
 
 Les originaux sont supprimés après traitement : la revue peut ajouter des masques, jamais en
-retirer. Les sorties sont purgées à l'échéance (7 jours, `ANON_RETENTION_DAYS`) : le job passe en
+retirer. Avec `ANON_ORIGINALS_KEY` (EF8, 32 octets en base64), l'original d'un job en revue est
+gardé chiffré (AES-256-GCM, sans métadonnées) pour que le relecteur compare, puis détruit à la
+décision. Les sorties sont purgées à l'échéance (7 jours, `ANON_RETENTION_DAYS`) : le job passe en
 `expired`, rapports et journal d'audit restent. Après 5 échecs de connexion sur un compte (ou 20
 depuis une IP) en 15 minutes, l'API répond 429. Le journal d'audit ne contient que des identifiants.
 
@@ -78,13 +87,14 @@ depuis une IP) en 15 minutes, l'API répond 429. Le journal d'audit ne contient 
 | Exigence | État |
 | --- | --- |
 | EF1 import image / dossier / ZIP | fait : type réel, taille, dimensions ; ZIP protégé (traversée, bombe, nombre) |
-| EF2 visages | YuNet (OpenCV Zoo) ; RetinaFace prévu au sprint 5 |
+| EF2 visages | YuNet (OpenCV Zoo), Haar en vérification |
 | EF4 vidéo | MP4 ; suivi IoU, interpolation des trous, marge de 0,5 s avant/après chaque piste, vérification de chaque image ; son supprimé |
 | EF2 plaques | YOLOv11n plaques (ONNX, tuiles pour les petites plaques) + OCR au format marocain (standard, WW, CD) en second avis ; fine-tuning marocain : `training/train_plates.py` |
-| EF2 texte sensible | RapidOCR + règles (email, téléphone MA, CIN, IBAN mod 97) ; noms (NER) à venir |
+| EF2 texte sensible | RapidOCR + règles (email, téléphone MA, CIN, IBAN mod 97, adresses, champs d'identité) + NER spaCy (noms) ; l'arabe n'est pas lu |
 | EF3 politique par type | `box` (défaut), `pixelate`, `blur` (fort + bruit) |
 | EF5 métadonnées | réencodage sans métadonnées + vérification |
 | EF6 faible confiance | zone grise masquée **et** job mis en revue ; page `/review` (DPO, admin) |
+| EF8 originaux chiffrés | optionnel : AES-256-GCM lié au job, le temps de la revue seulement |
 | EF7 rapport | JSON et PDF : empreintes SHA-256, modèles, seuils, détections, décision de revue |
 | EF9 auth, rôles, audit | JWT, Argon2, 4 rôles, accès limité au propriétaire, journal d'audit |
 | Vérification croisée | YuNet, Haar, YOLO plaques et OCR relancés sur la sortie, résidu remasqué |
@@ -111,6 +121,28 @@ En CI, le job `quality` télécharge les vrais modèles, génère 30 images synt
 emails, téléphones, CIN, IBAN, lignes neutres) et échoue si le rappel passe sous 98 %. Il ne
 couvre pas les visages : il n'y a aucun visage réel dans le dépôt.
 
+## Tests d'attaque
+
+```bash
+anonymize-attack data/faces/ -o metrics/robustness.json   # dossier d'images avec visages
+```
+
+Masque chaque visage (box, pixelate, blur), attaque la sortie (netteté, lissage), puis mesure si
+YuNet retrouve le visage et si SFace le réidentifie (cosinus ≥ 0,363). Deux témoins (visage en
+clair, flou léger) prouvent que le test voit une fuite. Code 1 si la boîte noire laisse une
+réidentification. Résultats : [rapport](docs/rapport.md#6-robustesse).
+
+## Supervision
+
+```bash
+docker compose --profile monitoring up -d   # ANON_METRICS_TOKEN et GRAFANA_PASSWORD dans .env
+```
+
+Prometheus collecte `/metrics` (jobs par statut, attente de revue, audit, détections, scores,
+durées : des comptes, rien de personnel). Grafana (http://127.0.0.1:3000) charge le tableau de
+bord « Anonymizer ». Alertes : job bloqué, revue en attente depuis 24 h, force brute, dérive
+(part des détections incertaines en hausse sur 7 jours).
+
 ## Chaîne DevSecOps (CI)
 
 `test` : ruff, Bandit, pytest, pip-audit, gitleaks. `container` : build de l'image, SBOM SPDX
@@ -131,6 +163,8 @@ cosign verify ghcr.io/<propriétaire>/anonymizer:<sha> \
   surestimées (fuite entre entraînement et test signalée par l'auteur). Le fine-tuning marocain
   (`training/train_plates.py`) et la mesure sur un jeu marocain annoté restent à faire.
 - Les visages restent détectés par YuNet + Haar : RetinaFace n'est pas intégré.
+- L'OCR ne lit pas l'arabe : un nom en arabe (CIN, enseigne) n'est pas détecté.
+- Rappel et robustesse ne sont mesurés que sur données synthétiques ou de démonstration (2 visages).
 
 - Vidéo : environ 0,5 s par image sur CPU avec l'OCR (détection et vérification de chaque image).
   Une vidéo de 10 minutes prend donc plus d'une heure ; prévoir un GPU ou `--no-ocr`.

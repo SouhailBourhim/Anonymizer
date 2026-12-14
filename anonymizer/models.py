@@ -10,7 +10,7 @@ YUNET = {
     "file": "face_detection_yunet_2023mar.onnx",
     "url": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/"
     "face_detection_yunet_2023mar.onnx",
-    # shortcut: empreinte relevée au premier téléchargement (2026-12-14), à recouper avec OpenCV Zoo.
+    # Empreinte = oid LFS publié par OpenCV Zoo.
     "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
 }
 
@@ -22,6 +22,14 @@ PLATE = {
     "sha256": "693133a1db97a3ba1e90068986f80afb72c3fcddb681e57181a89a9a3dc351d6",
 }
 ALL = (YUNET, PLATE)
+
+# Reconnaissance faciale, pour l'évaluation seulement (tests de réidentification) : pas dans l'image.
+SFACE = {
+    "file": "face_recognition_sface_2021dec.onnx",
+    "url": "https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/"
+    "face_recognition_sface_2021dec.onnx",
+    "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+}
 
 
 def _check(path: Path, spec: dict) -> None:

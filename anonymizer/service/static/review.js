@@ -145,9 +145,10 @@ function imageBlock(m, url) {
         "aria-label": "Image anonymisée ; glisser pour masquer une zone",
       });
       added.set(m.id, []);
+      let shown = img; // image anonymisée, ou l'original (EF8) le temps d'une comparaison
       const draw = (preview) => {
         const g = canvas.getContext("2d");
-        g.drawImage(img, 0, 0);
+        g.drawImage(shown, 0, 0);
         g.lineWidth = Math.max(2, img.naturalWidth / 300);
         for (const d of m.detections) {
           g.strokeStyle = d.status === "review" ? "#e08a00" : "#2f6fdf";
@@ -180,12 +181,40 @@ function imageBlock(m, url) {
       });
       draw();
       div.append(canvas);
+      if (m.original) div.append(originalToggle(m, img, (next) => { shown = next; draw(); }));
       const flagged = m.detections.filter((d) => d.status === "review").length;
       div.append(el("p", `${m.detections.length} détection(s), dont ${flagged} à vérifier.`, { class: "legend" }));
       resolve(div);
     };
     img.src = url;
   });
+}
+
+// EF8 : l'original chiffré n'est demandé qu'au clic (chaque consultation est journalisée).
+function originalToggle(m, anonymized, show) {
+  const button = el("button", "Afficher l'original (consultation journalisée)", { type: "button" });
+  let original = null;
+  button.addEventListener("click", async () => {
+    try {
+      if (!original) {
+        const url = URL.createObjectURL(await (await api(`/review/jobs/${current.id}/media/${m.id}/original`)).blob());
+        urls.push(url);
+        original = await new Promise((ok, ko) => {
+          const o = new Image();
+          o.onload = () => ok(o);
+          o.onerror = () => ko(new Error("original illisible"));
+          o.src = url;
+        });
+      }
+      const showing = button.getAttribute("aria-pressed") === "true";
+      show(showing ? anonymized : original);
+      button.setAttribute("aria-pressed", String(!showing));
+      button.textContent = showing ? "Afficher l'original (consultation journalisée)" : "Revenir à l'image anonymisée";
+    } catch (e) {
+      say(e.message, true);
+    }
+  });
+  return button;
 }
 
 const undoStack = []; // ordre des ajouts, pour « annuler »

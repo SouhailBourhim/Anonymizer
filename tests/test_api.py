@@ -338,3 +338,77 @@ def test_security_headers_and_docs_switch(tmp_path):
 
     closed, _ = make_client(tmp_path / "prod", docs=False)
     assert closed.get("/docs").status_code == 404 and closed.get("/openapi.json").status_code == 404
+
+
+def test_metrics_need_token_and_count_jobs(tmp_path):
+    token = "m" * 32
+    client, _ = make_client(tmp_path, metrics_token=token)
+    h = auth(client, "op@x.ma")
+    assert upload(client, h, png_bytes()).status_code == 202
+    assert client.get("/metrics").status_code == 404
+    assert client.get("/metrics", headers={"Authorization": "Bearer " + "x" * 32}).status_code == 404
+    body = client.get("/metrics", headers={"Authorization": f"Bearer {token}"}).text
+    assert 'anonymizer_jobs{kind="image",status="done"} 1.0' in body
+    assert 'anonymizer_detection_score_bucket{category="face",le="1.0"} 1.0' in body
+    assert 'anonymizer_audit_events_total{action="auth.login",outcome="ok"}' in body
+    assert "@" not in body  # aucune donnée personnelle (emails)
+
+    closed, _ = make_client(tmp_path / "b")  # sans jeton configuré : pas de route
+    assert closed.get("/metrics", headers={"Authorization": "Bearer "}).status_code == 404
+
+
+def test_encrypted_original_lives_only_during_review(tmp_path):
+    import os
+
+    from anonymizer.service.jobs import original_path
+
+    key = os.urandom(32)
+    client, ctx = make_client(tmp_path, dets=(GREY_FACE,), originals_key=key)
+    op, dpo = auth(client, "op@x.ma"), auth(client, "dpo@x.ma")
+    job_id = upload(client, op, png_bytes()).json()["id"]
+    media = client.get("/review/jobs", headers=dpo).json()[0]["media"][0]
+    assert media["original"] is True
+    root = ctx.settings.storage_dir / "jobs" / job_id
+    enc = next((root / "originals").iterdir())
+    assert b"PNG" not in enc.read_bytes()  # chiffré au repos
+
+    url = f"/review/jobs/{job_id}/media/{media['id']}/original"
+    assert client.get(url, headers=op).status_code == 403  # opérateur : pas relecteur
+    r = client.get(url, headers=dpo)
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert np.array(Image.open(io.BytesIO(r.content)))[10:30, 10:30].all()  # l'original, en clair
+
+    # Chiffré lié à son job : déplacé ailleurs, il ne se déchiffre plus.
+    from cryptography.exceptions import InvalidTag
+
+    from anonymizer.service.vault import unseal
+    with pytest.raises(InvalidTag):
+        unseal(key, enc.read_bytes(), "autre-job/photo.anon.png")
+
+    client.post(f"/review/jobs/{job_id}", json={"decision": "approve"}, headers=dpo)
+    assert not (root / "originals").exists()  # détruit à la décision
+    with ctx.Session() as s:
+        assert "review.original" in [a.action for a in s.scalars(select(AuditLog))]
+    assert not original_path(root, "photo.anon.png").exists()
+
+
+def test_no_original_kept_without_review_or_key(tmp_path):
+    import os
+
+    client, ctx = make_client(tmp_path, originals_key=os.urandom(32))  # visage sûr : pas de revue
+    job_id = upload(client, auth(client, "op@x.ma"), png_bytes()).json()["id"]
+    assert not (ctx.settings.storage_dir / "jobs" / job_id / "originals").exists()
+
+    plain, _ = make_client(tmp_path / "b", dets=(GREY_FACE,))  # pas de clé : rien de gardé
+    job_id = upload(plain, auth(plain, "op@x.ma"), png_bytes()).json()["id"]
+    dpo = auth(plain, "dpo@x.ma")
+    mid = plain.get("/review/jobs", headers=dpo).json()[0]["media"][0]["id"]
+    assert plain.get(f"/review/jobs/{job_id}/media/{mid}/original", headers=dpo).status_code == 404
+
+
+def test_originals_key_must_be_32_bytes():
+    from anonymizer.service.vault import parse_key
+
+    assert parse_key("") is None
+    with pytest.raises(RuntimeError):
+        parse_key("trop-court")

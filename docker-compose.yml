@@ -8,6 +8,7 @@ x-app: &app
     ANON_BROKER_URL: redis://redis:6379/0
     ANON_POLICY: /app/configs/policy.yaml
     ANON_DOCS: "0" # pas de /docs ni /openapi.json en production
+    ANON_METRICS_TOKEN: ${ANON_METRICS_TOKEN:-} # vide : pas de /metrics
   volumes:
     - storage:/data
   read_only: true # seul /data (fichiers des jobs) et /tmp sont inscriptibles
@@ -44,6 +45,38 @@ services:
   redis:
     image: redis:7-alpine
 
+  # Supervision : docker compose --profile monitoring up -d
+  # (ANON_METRICS_TOKEN et GRAFANA_PASSWORD dans .env). Grafana : http://127.0.0.1:3000
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [monitoring]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    secrets: [metrics_token]
+    depends_on: [api]
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    profiles: [monitoring]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?définir GRAFANA_PASSWORD dans .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    depends_on: [prometheus]
+
+secrets:
+  metrics_token:
+    environment: ANON_METRICS_TOKEN
+
 volumes:
   pgdata:
   storage:
+  prometheus:
+  grafana:
