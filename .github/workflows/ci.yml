@@ -67,9 +67,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t "$IMAGE" .
-      - name: debug setuptools (temporaire)
-        run: |
-          docker run --rm --user 0 --entrypoint sh "$IMAGE" -c 'grep -rIl -E "setuptools *(==|-)70\.3\.0" /usr /app /opt /root /home 2>/dev/null; find / \( -path /proc -o -path /sys \) -prune -o \( -name "*.egg" -o -name "*requirements*.txt" -o -name "*.lock" -o -name "Pipfile*" -o -name "*.jar" -o -name "sbom*" -o -name "*.spdx*" -o -name "*.cdx*" \) -print 2>/dev/null'
       - name: SBOM (Syft)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:

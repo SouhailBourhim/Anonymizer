@@ -19,7 +19,9 @@ RUN pip install --no-cache-dir --upgrade pip "setuptools>=84.1" \
     && pip install --no-cache-dir ".[service,ocr]" \
     # Poids téléchargés et vérifiés (SHA-256) au build : rien à télécharger au démarrage.
     && python -m anonymizer.models /app/models \
-    && mkdir -p /data/storage && chown -R app /data
+    && mkdir -p /data/storage && chown -R app /data \
+    # pip ne sert pas à l'exécution ; son SBOM embarqué déclare un setuptools 70.3.0 vulnérable.
+    && python -m pip uninstall -y pip
 
 USER app
 EXPOSE 8000
