@@ -119,7 +119,7 @@ ZAP baseline ([règles](.zap/rules.tsv)) ; sur `master`, image publiée sur GHCR
 sans clé et SBOM attesté. Vérifier avant déploiement :
 
 ```bash
-cosign verify ghcr.io/<propriétaire>/anonymizer:<sha> \
+cosign verify ghcr.io/<propriétaire>/anonymizer-api:<sha> \
   --certificate-identity-regexp 'https://github.com/<propriétaire>/Anonymizer/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

@@ -66,7 +66,8 @@ jobs:
       IMAGE: anonymizer:local
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t "$IMAGE" .
+      # Le label source relie le paquet GHCR à ce dépôt (droits Actions hérités).
+      - run: docker build --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" -t "$IMAGE" .
       - name: SBOM (Syft)
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
@@ -102,7 +103,8 @@ jobs:
       - name: Publier et signer (master)
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
         env:
-          REF: ghcr.io/${{ github.repository_owner }}/anonymizer
+          # anonymizer-api : le nom « anonymizer » est refusé par GHCR (paquet existant non lié au dépôt).
+          REF: ghcr.io/${{ github.repository_owner }}/anonymizer-api
         run: |
           REF=$(echo "$REF" | tr '[:upper:]' '[:lower:]')
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
