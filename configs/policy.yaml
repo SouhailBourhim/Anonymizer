@@ -1,0 +1,17 @@
+# Politique d'anonymisation (EF3). Versionnée : sa copie est écrite dans chaque rapport.
+# score >= high          -> masqué
+# low <= score < high    -> masqué ET signalé pour revue manuelle (EF6) : jamais laissé en clair
+# score < low            -> ignoré, mais compté dans le rapport
+thresholds:
+  face:  {low: 0.3, high: 0.6}
+  plate: {low: 0.3, high: 0.6}
+  text:  {low: 0.3, high: 0.6}
+
+# box (défaut, irréversible) | pixelate | blur (flou fort + bruit)
+methods:
+  face: box
+  plate: box
+  text: box
+
+# Marge ajoutée autour de chaque boîte (fraction de sa taille)
+padding: 0.15
