@@ -1,0 +1,31 @@
+:root { font-family: system-ui, sans-serif; color: #1d1d1f; background: #f5f5f4; }
+body { margin: 0; }
+header { background: #1d1d1f; color: #fff; padding: .8rem 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+header h1 { font-size: 1.1rem; margin: 0; }
+main { display: grid; grid-template-columns: 18rem 1fr; gap: 1.5rem; padding: 1.5rem; }
+section, form#login { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+form#login { max-width: 22rem; margin: 3rem auto; display: grid; gap: .6rem; }
+label { display: grid; gap: .2rem; font-size: .9rem; }
+input { font: inherit; padding: .45rem; border: 1px solid #bbb; border-radius: 4px; }
+button { font: inherit; padding: .45rem .9rem; border-radius: 4px; border: 1px solid #888; background: #fff; cursor: pointer; }
+button.primary { background: #1a5f3f; border-color: #1a5f3f; color: #fff; }
+button.danger { background: #9b1c1c; border-color: #9b1c1c; color: #fff; }
+button:focus-visible, input:focus-visible { outline: 3px solid #2f6fdf; outline-offset: 2px; }
+#queue { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+#queue button { width: 100%; text-align: left; }
+#queue button[aria-current="true"] { border-color: #1d1d1f; border-width: 2px; }
+.media { margin-bottom: 1.5rem; }
+.stage { position: relative; display: inline-block; max-width: 100%; }
+canvas { max-width: 100%; height: auto; cursor: crosshair; border: 1px solid #ccc; display: block; }
+video { max-width: 100%; border: 1px solid #ccc; }
+.legend { font-size: .85rem; color: #555; margin: .4rem 0; }
+.swatch { display: inline-block; width: .8em; height: .8em; vertical-align: middle; margin: 0 .2em 0 .8em; }
+table { border-collapse: collapse; font-size: .85rem; margin-top: .5rem; }
+th, td { border: 1px solid #ddd; padding: .25rem .5rem; text-align: left; }
+.actions { display: flex; gap: .6rem; margin-top: 1rem; flex-wrap: wrap; }
+#msg { min-height: 1.3em; }
+.error { color: #9b1c1c; }
+[hidden] { display: none !important; }
+.swatch.flag { background: #e08a00; }
+.swatch.found { background: #2f6fdf; }
+.swatch.added { background: #d00; }

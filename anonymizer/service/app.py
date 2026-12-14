@@ -4,7 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
@@ -17,16 +17,25 @@ from ..pdf import render_pdf
 from .context import Context
 from .db import ROLES, Job, Media, User, audit, now
 from .jobs import MAX_REVIEW_BOXES, apply_review, job_dir, run_job
-from .security import hash_password, make_token, read_token, verify_password
+from .security import LoginThrottle, hash_password, make_token, read_token, verify_password
 from .settings import Settings, from_env
 
 CHUNK = 2**20
 JOB_KIND = {"jpeg": "image", "png": "image", "zip": "zip", "mp4": "video"}
 STATIC = Path(__file__).parent / "static"
+# Sur toutes les réponses : les fichiers servis sont des données, jamais à mettre en cache.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 # Page de revue : aucun script ni style externe, aucun cadre.
 UI_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; "
-                               "frame-ancestors 'none'; form-action 'none'",
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; "
+                               "frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -56,8 +65,17 @@ class JobOut(BaseModel):
 def create_app(settings: Settings | None = None, ctx: Context | None = None) -> FastAPI:
     settings = settings or from_env()
     ctx = ctx or Context(settings)
-    app = FastAPI(title="Anonymizer", version=__version__)
+    app = FastAPI(title="Anonymizer", version=__version__,
+                  **({} if settings.docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}))
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for k, v in SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)  # la page de revue garde sa propre CSP
+        return response
     oauth2 = OAuth2PasswordBearer(tokenUrl="/auth/token")
+    throttle = LoginThrottle()
 
     def db():
         with ctx.Session() as s:
@@ -92,13 +110,21 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
         return {"status": "ok"}
 
     @app.post("/auth/token")
-    def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], s: DB):
-        user = s.scalar(select(User).where(User.email == form.username.lower()))
+    def login(form: Annotated[OAuth2PasswordRequestForm, Depends()], s: DB, request: Request):
+        email, ip = form.username.lower(), request.client.host if request.client else "?"
+        user = s.scalar(select(User).where(User.email == email))
+        if wait := throttle.retry_after(email, ip):  # avant Argon2 : ne coûte rien à l'attaquant
+            audit(s, user.id if user else None, "auth.login", outcome="throttled")
+            s.commit()
+            raise HTTPException(429, "trop de tentatives, réessayer plus tard",
+                                headers={"Retry-After": str(wait)})
         ok = verify_password(form.password, user.password_hash if user else None)
         audit(s, user.id if user else None, "auth.login", outcome="ok" if ok else "denied")
         s.commit()
         if not ok:
+            throttle.failed(email, ip)
             raise HTTPException(401, "identifiants invalides", headers={"WWW-Authenticate": "Bearer"})
+        throttle.succeeded(email)
         token = make_token(user.id, settings.jwt_secret, settings.token_minutes)
         # Type de jeton OAuth2, pas un secret.
         token_type = "bearer"  # nosec B105
@@ -166,7 +192,7 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
         return list(s.scalars(select(Media).where(Media.job_id == job.id).order_by(Media.id)))
 
     def report_of(s: Session, job: Job, user: User) -> dict:
-        if job.status not in ("review", "done", "blocked", "rejected"):
+        if job.status not in ("review", "done", "blocked", "rejected", "expired"):
             raise HTTPException(409, f"job {job.status}")
         media = job_media(s, job)
         audit(s, user.id, "job.report", job.id)
@@ -242,6 +268,10 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
     def review_page():
         return FileResponse(STATIC / "review.html", headers=UI_HEADERS)
 
+    @app.get("/review/app.css", include_in_schema=False)
+    def review_style():
+        return FileResponse(STATIC / "review.css", media_type="text/css", headers=UI_HEADERS)
+
     @app.get("/review/app.js", include_in_schema=False)
     def review_script():
         return FileResponse(STATIC / "review.js", media_type="text/javascript", headers=UI_HEADERS)
@@ -249,6 +279,8 @@ def create_app(settings: Settings | None = None, ctx: Context | None = None) -> 
     @app.get("/jobs/{job_id}/result")
     def get_result(job_id: str, s: DB, user: Annotated[User, Depends(current_user)]):
         job = owned_job(job_id, user, s)
+        if job.status == "expired":
+            raise HTTPException(410, "fichiers supprimés à l'échéance de rétention")
         if job.status != "done":
             detail = {"blocked": "résidu détecté après remasquage",
                       "review": "en attente de revue manuelle",

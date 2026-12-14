@@ -1,18 +1,22 @@
 # docker compose up --build   (copier .env.example en .env et remplir les secrets d'abord)
 x-app: &app
   build: .
+  image: ${ANON_IMAGE:-anonymizer:local} # la CI construit et scanne cette image, puis la lance
   environment:
     ANON_JWT_SECRET: ${ANON_JWT_SECRET:?définir ANON_JWT_SECRET dans .env}
     ANON_DATABASE_URL: postgresql+psycopg://anon:${POSTGRES_PASSWORD:?}@postgres/anon
     ANON_BROKER_URL: redis://redis:6379/0
     ANON_POLICY: /app/configs/policy.yaml
+    ANON_DOCS: "0" # pas de /docs ni /openapi.json en production
   volumes:
     - storage:/data
   read_only: true # seul /data (fichiers des jobs) et /tmp sont inscriptibles
   tmpfs: [/tmp]
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  depends_on: [postgres, redis]
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_started}
 
 services:
   api:
@@ -21,7 +25,8 @@ services:
 
   worker:
     <<: *app
-    command: celery -A anonymizer.service.worker worker --loglevel=info --concurrency=2
+    # -B : purge horaire des jobs expirés ; fichier de planification dans /tmp (racine en lecture seule)
+    command: celery -A anonymizer.service.worker worker -B --schedule /tmp/celerybeat-schedule --loglevel=info --concurrency=2
 
   postgres:
     image: postgres:16-alpine
@@ -31,6 +36,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anon -d anon"]
+      interval: 2s
+      retries: 30
 
   redis:
     image: redis:7-alpine

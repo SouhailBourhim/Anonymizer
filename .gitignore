@@ -16,3 +16,7 @@ models/*.onnx
 models/*.pt
 
 .env
+mlflow.db
+mlruns/
+mlartifacts/
+metrics.json

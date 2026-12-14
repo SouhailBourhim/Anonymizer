@@ -1,0 +1,19 @@
+{
+  "images": 30,
+  "cover_threshold": 0.9,
+  "recall": 1.0,
+  "by_category": {
+    "plate": {
+      "n": 31,
+      "protected": 31,
+      "recall": 1.0
+    },
+    "text": {
+      "n": 62,
+      "protected": 62,
+      "recall": 1.0
+    }
+  },
+  "over_masking": 0.4859,
+  "misses": []
+}

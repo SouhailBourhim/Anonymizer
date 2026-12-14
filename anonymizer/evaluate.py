@@ -1,6 +1,7 @@
 """Mesure du rappel d'anonymisation sur un jeu annoté (objectif du projet : > 98 %).
 
 anonymize-eval DOSSIER [--classes face,plate,text] [--min-recall 0.98] [-o metrics.json]
+               [--mlflow EXPÉRIENCE]
 
 DOSSIER/images/*.jpg|png et DOSSIER/labels/<nom>.txt au format YOLO : « classe cx cy l h »
 (normalisés 0-1). Une vérité terrain compte comme protégée si au moins `--cover` (90 %) de sa
@@ -9,6 +10,7 @@ privée. Code de sortie 1 si le rappel global est sous `--min-recall` (porte qua
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -19,7 +21,7 @@ import numpy as np
 from .detectors import Detector
 from .inputs import InvalidInput, load_image
 from .methods import padded_box
-from .models import MODELS_DIR
+from .models import ALL, MODELS_DIR
 from .pipeline import anonymize
 from .policy import load_policy
 
@@ -85,6 +87,42 @@ def evaluate(root: Path, detectors: list[Detector], verifiers: list[Detector], p
     }
 
 
+def dataset_fingerprint(root: Path) -> str:
+    """Empreinte du jeu (noms et contenus) : relie une mesure à la version exacte des données."""
+    h = hashlib.sha256()
+    for f in sorted(p for p in root.rglob("*") if p.is_file()):
+        h.update(f.relative_to(root).as_posix().encode())
+        h.update(hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def log_mlflow(experiment: str, metrics: dict, policy: dict, dataset: Path, report: Path) -> None:
+    """Suivi des évaluations (MLOps) : paramètres, empreintes des modèles et du jeu, métriques."""
+    import os
+
+    import mlflow  # extra `mlops`
+
+    # Base SQLite locale par défaut (MLflow n'accepte plus le dossier ./mlruns) ; un serveur MLflow
+    # partagé se configure avec MLFLOW_TRACKING_URI.
+    if not os.environ.get("MLFLOW_TRACKING_URI"):
+        mlflow.set_tracking_uri("sqlite:///mlflow.db")
+    mlflow.set_experiment(experiment)
+    with mlflow.start_run():
+        mlflow.log_params({
+            "dataset": dataset.name, "dataset_sha256": dataset_fingerprint(dataset),
+            "padding": policy["padding"], "cover": metrics["cover_threshold"],
+            **{f"{c}_{k}": v for c, t in policy["thresholds"].items() for k, v in t.items()},
+            **{f"method_{c}": m for c, m in policy["methods"].items()},
+            **{f"model_{spec['file']}": spec["sha256"][:16] for spec in ALL},
+        })
+        mlflow.log_metrics({
+            "recall": metrics["recall"] or 0.0, "over_masking": metrics["over_masking"],
+            "images": metrics["images"],
+            **{f"recall_{c}": m["recall"] for c, m in metrics["by_category"].items()},
+        })
+        mlflow.log_artifact(str(report))
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="anonymize-eval", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -95,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-ocr", action="store_true")
     p.add_argument("--cover", type=float, default=0.9)
     p.add_argument("--min-recall", type=float, default=0.98)
-    p.add_argument("-o", "--out", type=Path)
+    p.add_argument("-o", "--out", type=Path, default=Path("metrics.json"))
+    p.add_argument("--mlflow", metavar="EXPÉRIENCE", help="enregistrer la mesure dans MLflow")
     args = p.parse_args(argv)
 
     from .detectors.factory import build_detectors
@@ -104,9 +143,11 @@ def main(argv: list[str] | None = None) -> int:
     detectors, verifiers = build_detectors(args.models_dir, policy, ocr=not args.no_ocr)
     metrics = evaluate(args.dataset, detectors, verifiers, policy, args.classes.split(","), args.cover)
     text = json.dumps(metrics, indent=2, ensure_ascii=False)
-    if args.out:
-        args.out.write_text(text, encoding="utf-8")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text, encoding="utf-8")
     print(text)
+    if args.mlflow:
+        log_mlflow(args.mlflow, metrics, policy, args.dataset, args.out)
     recall = metrics["recall"]
     if recall is None or recall < args.min_recall:
         print(f"ÉCHEC : rappel {recall} < {args.min_recall}", file=sys.stderr)

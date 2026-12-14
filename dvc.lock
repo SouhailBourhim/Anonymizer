@@ -1,0 +1,56 @@
+schema: '2.0'
+stages:
+  synth:
+    cmd: python -m anonymizer.synth data/synth --n 30 --seed 0
+    deps:
+    - path: anonymizer/synth.py
+      hash: md5
+      md5: 896e8ae1803655f1672b03cc94fbe012
+      size: 5490
+    outs:
+    - path: data/synth
+      hash: md5
+      md5: 5a584c66d590f843c9f295b270ef3ccb.dir
+      size: 2601512
+      nfiles: 60
+  eval_synth:
+    cmd: python -m anonymizer.evaluate data/synth --min-recall 0.98 -o 
+      metrics/synth.json
+    deps:
+    - path: anonymizer
+      hash: md5
+      md5: fd50181d87aaea05f5dcff2614dc5f9f.dir
+      size: 95662
+      nfiles: 30
+    - path: data/synth
+      hash: md5
+      md5: 5a584c66d590f843c9f295b270ef3ccb.dir
+      size: 2601512
+      nfiles: 60
+    - path: models
+      hash: md5
+      md5: 17633e6141634b4f4cfb71dad283a2ca.dir
+      size: 10714271
+      nfiles: 2
+    params:
+      configs/policy.yaml:
+        methods:
+          face: box
+          plate: box
+          text: box
+        padding: 0.15
+        thresholds:
+          face:
+            low: 0.3
+            high: 0.6
+          plate:
+            low: 0.3
+            high: 0.6
+          text:
+            low: 0.3
+            high: 0.6
+    outs:
+    - path: metrics/synth.json
+      hash: md5
+      md5: 2f4d976837b262e9bc57c59ed3ea303b
+      size: 303
