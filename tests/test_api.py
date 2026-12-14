@@ -333,7 +333,8 @@ def test_security_headers_and_docs_switch(tmp_path):
     r = client.get("/healthz")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["cache-control"] == "no-store"
     assert client.get("/docs").status_code == 200
-    assert "frame-ancestors 'none'" in client.get("/review").headers["content-security-policy"]
+    csp = client.get("/review").headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in csp and "base-uri 'none'" in csp and "unsafe-inline" not in csp
 
     closed, _ = make_client(tmp_path / "prod", docs=False)
     assert closed.get("/docs").status_code == 404 and closed.get("/openapi.json").status_code == 404

@@ -3,7 +3,7 @@
 10021	FAIL	(X-Content-Type-Options Header Missing)
 10038	FAIL	(Content Security Policy Header Not Set)
 10055	FAIL	(CSP: Wildcard Directive / unsafe directives)
-10049	FAIL	(Storable and Cacheable Content)
+10049	IGNORE	(Non-Storable Content : no-store est voulu, les réponses sont des données personnelles)
 10011	FAIL	(Cookie Without Secure Flag)
 10010	FAIL	(Cookie No HttpOnly Flag)
 90022	FAIL	(Application Error Disclosure)
