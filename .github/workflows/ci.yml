@@ -109,7 +109,8 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker tag "$IMAGE" "$REF:${{ github.sha }}"
           docker push "$REF:${{ github.sha }}"
-          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF:${{ github.sha }}")
+          # L'image locale porte aussi un digest « anonymizer@… » : ne garder que celui du registre.
+          DIGEST=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$REF:${{ github.sha }}" | grep "^$REF@")
           echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
