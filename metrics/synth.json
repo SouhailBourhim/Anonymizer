@@ -9,11 +9,11 @@
       "recall": 1.0
     },
     "text": {
-      "n": 62,
-      "protected": 62,
+      "n": 55,
+      "protected": 55,
       "recall": 1.0
     }
   },
-  "over_masking": 0.4859,
+  "over_masking": 0.6105,
   "misses": []
 }

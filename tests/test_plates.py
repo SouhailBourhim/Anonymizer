@@ -116,3 +116,36 @@ def test_mlflow_run_records_params_and_metrics(tmp_path, monkeypatch):
     assert run.data.metrics["recall_face"] == 1.0 and run.data.metrics["recall_plate"] == 0.0
     assert len(run.data.params["dataset_sha256"]) == 64
     assert run.data.params["model_license-plate-finetune-v1n.onnx"] == PLATE["sha256"][:16]
+
+
+def test_address_identity_and_names():
+    from anonymizer.detectors.text import OcrTextDetector, find_sensitive
+
+    def labels(t, ner=None):
+        return {lab for lab, _ in find_sensitive(t, ner)}
+
+    assert "adresse" in labels("12, rue Ibn Sina, Agdal")
+    assert "adresse" in labels("HAY RIAD Rabat")
+    assert "identite" in labels("Nom : EL AMRANI")
+    assert "identite" in labels("Née le : 12.03.1990")
+    assert not labels("Total TTC 120,00 DH")
+    assert not labels("Bonne route, à bientôt")
+    # « Rue barrée » est masqué comme une adresse : indiscernable en capitales, sur-masquage accepté.
+    assert labels("Signé par Youssef Alaoui", ner=lambda t: ["Youssef Alaoui"]) == {"personne"}
+
+    ocr = lambda img: [("Signé par Youssef Alaoui", (0, 0, 10, 5), 0.9), ("Bonne journée", (0, 9, 10, 5), 0.9)]
+    dets = OcrTextDetector(ocr, ner=lambda t: ["Youssef Alaoui"] if "Alaoui" in t else []).detect(None)
+    assert [(d.box, d.label) for d in dets] == [((0, 0, 10, 5), "personne")]
+
+
+def test_spacy_ner_if_installed():
+    pytest = __import__("pytest")
+    try:
+        from anonymizer.detectors.text import spacy_ner
+        ner = spacy_ner()
+    except (ImportError, OSError):
+        pytest.skip("extra ner non installé")
+    assert "Mohamed Bennani" in ner("M. Mohamed Bennani demeure à Casablanca")
+    assert ner("Total TTC 120,00 DH") == []
+    assert ner("Salle B2") == [] and ner("Livraison prevue") == []  # faux positifs du petit modèle
+    assert ner("Mme Khadija Tazi") != []

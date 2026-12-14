@@ -6,7 +6,7 @@ from pathlib import Path
 from ..models import PLATE, YUNET, fetch
 from .face import HaarFaceDetector, YuNetFaceDetector
 from .plate import YoloPlateDetector
-from .text import OcrTextDetector, rapid_ocr
+from .text import OcrTextDetector, rapid_ocr, spacy_ner
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +20,12 @@ def build_detectors(models_dir: Path, policy: dict, ocr: bool = True):
     detectors, verifiers = [face, plate], [face, HaarFaceDetector(), plate]
     if ocr:
         try:
-            text = OcrTextDetector(rapid_ocr(), "rapidocr+regex")
+            ner = spacy_ner()
+        except (ImportError, OSError):
+            ner = None
+            log.warning("NER non installé (pip install -e '.[ner]') : noms de personnes non détectés")
+        try:
+            text = OcrTextDetector(rapid_ocr(), "rapidocr+regex+ner" if ner else "rapidocr+regex", ner)
         except ImportError:
             log.warning("OCR non installé (pip install -e '.[ocr]') : texte sensible non détecté")
         else:

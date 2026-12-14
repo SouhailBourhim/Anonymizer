@@ -1,5 +1,5 @@
-"""Texte sensible : OCR + règles regex validées (EF2). Moteur OCR injectable ; par défaut RapidOCR
-(modèles PaddleOCR en ONNX, sans paddlepaddle)."""
+"""Texte sensible : OCR + règles regex validées + NER (EF2). Moteur OCR injectable ; par défaut
+RapidOCR (modèles PaddleOCR en ONNX, sans paddlepaddle). NER optionnel : spaCy, modèle français."""
 
 import re
 from collections.abc import Callable
@@ -51,12 +51,46 @@ def iban_valid(s: str) -> bool:
     return int(digits) % 97 == 1
 
 
-def find_sensitive(text: str) -> list[tuple[str, str]]:
+# Adresse marocaine : un mot de voie suivi d'au moins un mot (« 12, rue Ibn Sina », « Hay Riad »).
+ADDRESS = re.compile(
+    r"\b(?:rue|avenue|av\.|bd|boulevard|hay|quartier|lotissement|r[ée]sidence|imm(?:euble)?|appt|"
+    r"appartement|derb|douar)\b\.?\s+[\w'-]+",
+    re.IGNORECASE,
+)
+# Champ d'identité d'un document (« Nom : », « Né le : ») : la valeur qui suit est personnelle.
+# Utile car l'OCR rend souvent les noms en capitales, que le NER ne reconnaît pas.
+IDENTITY_FIELD = re.compile(
+    r"\b(?:nom|pr[ée]noms?|n[ée]e?\s+le|date\s+de\s+naissance|lieu\s+de\s+naissance|adresse|"
+    r"titulaire)\s*[:：]",
+    re.IGNORECASE,
+)
+
+Ner = Callable[[str], list[str]]  # texte -> noms de personnes trouvés
+
+
+def spacy_ner(model: str = "fr_core_news_sm") -> Ner:
+    """Lève ImportError/OSError si l'extra `ner` n'est pas installé."""
+    import spacy
+
+    nlp = spacy.load(model, exclude=["parser", "lemmatizer", "morphologizer", "attribute_ruler"])
+    return lambda text: [e.text for e in nlp(text).ents if e.label_ == "PER" and _looks_like_name(e.text)]
+
+
+def _looks_like_name(span: str) -> bool:
+    """Sur une ligne courte sans contexte, le petit modèle voit des personnes partout (« Salle B2 »,
+    « Livraison ») : on exige au moins deux mots alphabétiques commençant par une capitale."""
+    words = span.replace("-", " ").replace("'", " ").split()
+    return len(words) >= 2 and all(w.isalpha() and w[0].isupper() for w in words)
+
+
+def find_sensitive(text: str, ner: Ner | None = None) -> list[tuple[str, str]]:
     hits = [
         (label, m.group())
-        for label, rx in (("email", EMAIL), ("email", EMAIL_OCR), ("phone", PHONE_MA), ("cin", CIN))
+        for label, rx in (("email", EMAIL), ("email", EMAIL_OCR), ("phone", PHONE_MA), ("cin", CIN),
+                          ("adresse", ADDRESS), ("identite", IDENTITY_FIELD))
         for m in rx.finditer(text)
     ]
+    hits += [("personne", name) for name in (ner(text) if ner else [])]
     for m in IBAN_CANDIDATE.finditer(text):
         compact = m.group().replace(" ", "")
         # Le candidat peut avaler un mot en majuscules qui suit : on garde le plus long préfixe valide.
@@ -91,8 +125,9 @@ def rapid_ocr() -> OcrEngine:
 class OcrTextDetector:
     """Masque toute ligne OCR qui contient une donnée sensible. ocr(img) -> [(texte, boîte, score)]."""
 
-    def __init__(self, ocr: OcrEngine, name: str = "ocr+regex"):
+    def __init__(self, ocr: OcrEngine, name: str = "ocr+regex", ner: Ner | None = None):
         self._ocr = ocr
+        self._ner = ner
         self.name = name
 
     def detect(self, img: np.ndarray) -> list[Detection]:
@@ -101,7 +136,7 @@ class OcrTextDetector:
             if plate_ma(text):
                 out.append(Detection("plate", box, score, self.name, label="plaque-ma"))
                 continue
-            labels = sorted({label for label, _ in find_sensitive(text)})
+            labels = sorted({label for label, _ in find_sensitive(text, self._ner)})
             if labels:
                 out.append(Detection("text", box, score, self.name, label=",".join(labels)))
         return out

@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .vault import parse_key
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -19,6 +21,7 @@ class Settings:
     retention_days: int = 7
     docs: bool = True  # /docs et /openapi.json ; désactivés dans le conteneur (surface réduite)
     metrics_token: str = ""  # jeton Bearer de /metrics (Prometheus) ; vide = route absente
+    originals_key: bytes | None = None  # EF8 : originaux chiffrés pendant la revue ; None = supprimés
 
 
 def from_env() -> Settings:
@@ -43,4 +46,5 @@ def from_env() -> Settings:
         retention_days=int(env("ANON_RETENTION_DAYS", "7")),
         docs=env("ANON_DOCS", "1") == "1",
         metrics_token=metrics_token,
+        originals_key=parse_key(env("ANON_ORIGINALS_KEY", "")),
     )
