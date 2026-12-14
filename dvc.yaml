@@ -1,0 +1,42 @@
+# Pipeline d'évaluation (MLOps). `dvc repro` relance seulement ce qui a changé ;
+# `dvc metrics show` / `dvc metrics diff` comparent les rappels entre versions.
+stages:
+  synth:
+    # Jeu synthétique reproductible (plaques, texte sensible) : garde-fou de non-régression.
+    cmd: python -m anonymizer.synth data/synth --n 30 --seed 0
+    deps:
+      - anonymizer/synth.py
+    outs:
+      - data/synth
+
+  eval_synth:
+    cmd: python -m anonymizer.evaluate data/synth --min-recall 0.98 -o metrics/synth.json
+    deps:
+      - data/synth
+      - anonymizer
+      - models
+    params:
+      - configs/policy.yaml:
+          - thresholds
+          - methods
+          - padding
+    metrics:
+      - metrics/synth.json:
+          cache: false
+
+  # Jeu réel annoté (visages, plaques marocaines, documents), versionné par `dvc add data/eval`
+  # sur un remote privé : `dvc pull` puis `dvc repro eval_real`. Absent du dépôt public.
+  eval_real:
+    cmd: python -m anonymizer.evaluate data/eval --min-recall 0.98 -o metrics/real.json
+    deps:
+      - data/eval
+      - anonymizer
+      - models
+    params:
+      - configs/policy.yaml:
+          - thresholds
+          - methods
+          - padding
+    metrics:
+      - metrics/real.json:
+          cache: false

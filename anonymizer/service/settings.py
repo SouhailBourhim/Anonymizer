@@ -17,6 +17,7 @@ class Settings:
     token_minutes: int = 30
     max_upload_bytes: int = 200 * 2**20
     retention_days: int = 7
+    docs: bool = True  # /docs et /openapi.json ; désactivés dans le conteneur (surface réduite)
 
 
 def from_env() -> Settings:
@@ -36,4 +37,5 @@ def from_env() -> Settings:
         token_minutes=int(env("ANON_TOKEN_MINUTES", "30")),
         max_upload_bytes=int(env("ANON_MAX_UPLOAD_MB", "200")) * 2**20,
         retention_days=int(env("ANON_RETENTION_DAYS", "7")),
+        docs=env("ANON_DOCS", "1") == "1",
     )

@@ -98,3 +98,21 @@ def test_real_plate_model_if_present():
     assert len(dets) == 1 and dets[0].score > 0.5
     x, y, w, h = dets[0].box
     assert abs(x - 220) < 15 and abs(y - 300) < 15 and abs(w - 200) < 25 and abs(h - 45) < 15
+
+
+def test_mlflow_run_records_params_and_metrics(tmp_path, monkeypatch):
+    mlflow = pytest.importorskip("mlflow")
+    from anonymizer.evaluate import log_mlflow
+
+    _dataset(tmp_path / "ds")
+    det = FakeDetector([("face", (10, 10, 20, 20), 0.9)], only_if_visible=True)
+    metrics = evaluate(tmp_path / "ds", [det], [det], load_policy(), ["face", "plate"])
+    report = tmp_path / "metrics.json"
+    report.write_text("{}")
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}")
+    log_mlflow("test", metrics, load_policy(), tmp_path / "ds", report)
+
+    run = mlflow.search_runs(experiment_names=["test"], output_format="list")[0]
+    assert run.data.metrics["recall_face"] == 1.0 and run.data.metrics["recall_plate"] == 0.0
+    assert len(run.data.params["dataset_sha256"]) == 64
+    assert run.data.params["model_license-plate-finetune-v1n.onnx"] == PLATE["sha256"][:16]

@@ -3,8 +3,9 @@
 Service qui détecte les éléments identifiants (visages, plaques, texte sensible), les masque selon
 une politique configurable, supprime les métadonnées et produit un rapport d'audit.
 
-**État : sprints 1–5** — CLI, API avec rôles, lots ZIP, OCR, vidéo avec suivi, revue manuelle,
-rapport PDF, plaques (dont format marocain), mesure du rappel. MLOps : voir le plan.
+**État : sprints 1–6** — CLI, API avec rôles, lots ZIP, OCR, vidéo avec suivi, revue manuelle,
+rapport PDF, plaques (dont format marocain), porte rappel en CI, MLflow, DVC, chaîne DevSecOps
+(SBOM, Trivy, ZAP, Cosign). Modèle de menaces : [docs/threat-model.md](docs/threat-model.md).
 
 ## Installation
 
@@ -68,7 +69,9 @@ Le résultat n'est servi que pour un job `done` :
 - `rejected` : refusé à la revue.
 
 Les originaux sont supprimés après traitement : la revue peut ajouter des masques, jamais en
-retirer. Le journal d'audit ne contient que des identifiants.
+retirer. Les sorties sont purgées à l'échéance (7 jours, `ANON_RETENTION_DAYS`) : le job passe en
+`expired`, rapports et journal d'audit restent. Après 5 échecs de connexion sur un compte (ou 20
+depuis une IP) en 15 minutes, l'API répond 429. Le journal d'audit ne contient que des identifiants.
 
 ## Couverture des exigences
 
@@ -87,15 +90,39 @@ retirer. Le journal d'audit ne contient que des identifiants.
 | Vérification croisée | YuNet, Haar, YOLO plaques et OCR relancés sur la sortie, résidu remasqué |
 | Rappel > 98 % | `anonymize-eval` : part des zones annotées réellement masquées, code 1 sous le seuil |
 
-## Mesurer le rappel
+## Mesurer le rappel (MLOps)
 
 ```bash
 anonymize-eval data/eval/ --classes face,plate,text --min-recall 0.98 -o metrics.json
+anonymize-eval data/eval/ --mlflow plaques-ma      # + suivi MLflow (pip install -e ".[mlops]")
 ```
 
 `data/eval/images/` et `data/eval/labels/` (format YOLO). Une zone annotée compte comme protégée si
 90 % de sa surface est masquée. Le rapport donne le rappel par catégorie, les zones manquées et
 la part de masquage hors annotations (coût en utilité).
+
+Le pipeline DVC ([dvc.yaml](dvc.yaml)) enchaîne génération du jeu synthétique et mesure ;
+`dvc repro` ne relance que ce qui a changé, `dvc metrics diff` compare deux versions. Le jeu réel
+(`data/eval`, visages et plaques marocaines) se versionne avec `dvc add data/eval` sur un remote
+privé, jamais dans Git. MLflow enregistre, pour chaque mesure, la politique, les empreintes des
+modèles et du jeu, et les rappels (base `mlflow.db` locale, ou `MLFLOW_TRACKING_URI`).
+
+En CI, le job `quality` télécharge les vrais modèles, génère 30 images synthétiques (plaques,
+emails, téléphones, CIN, IBAN, lignes neutres) et échoue si le rappel passe sous 98 %. Il ne
+couvre pas les visages : il n'y a aucun visage réel dans le dépôt.
+
+## Chaîne DevSecOps (CI)
+
+`test` : ruff, Bandit, pytest, pip-audit, gitleaks. `container` : build de l'image, SBOM SPDX
+(Syft), scan Trivy (CRITICAL/HIGH corrigibles bloquants), pile Compose démarrée puis scan OWASP
+ZAP baseline ([règles](.zap/rules.tsv)) ; sur `master`, image publiée sur GHCR, signée par Cosign
+sans clé et SBOM attesté. Vérifier avant déploiement :
+
+```bash
+cosign verify ghcr.io/<propriétaire>/anonymizer:<sha> \
+  --certificate-identity-regexp 'https://github.com/<propriétaire>/Anonymizer/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
 
 ## Limites connues
 

@@ -1,0 +1,10 @@
+# Règles ZAP baseline. FAIL : bloque la CI. IGNORE : non applicable, avec la raison.
+10020	FAIL	(Anti-clickjacking Header)
+10021	FAIL	(X-Content-Type-Options Header Missing)
+10038	FAIL	(Content Security Policy Header Not Set)
+10055	FAIL	(CSP: Wildcard Directive / unsafe directives)
+10049	FAIL	(Storable and Cacheable Content)
+10011	FAIL	(Cookie Without Secure Flag)
+10010	FAIL	(Cookie No HttpOnly Flag)
+90022	FAIL	(Application Error Disclosure)
+10035	IGNORE	(Strict-Transport-Security : TLS terminé par le proxy frontal, absent de la CI)

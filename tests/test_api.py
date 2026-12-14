@@ -282,3 +282,58 @@ def test_video_job(api, tmp_path):
     report = client.get(f"/jobs/{job_id}/report", headers=h).json()
     assert report["input"]["frames"] == 12 and len(report["tracks"]) == 1
     assert client.get(f"/jobs/{job_id}/report.pdf", headers=h).content.startswith(b"%PDF")
+
+
+def test_login_throttle(api):
+    client, ctx = api
+    bad = {"username": "op@x.ma", "password": "mauvais-mot-de-passe"}
+    for _ in range(5):
+        assert client.post("/auth/token", data=bad).status_code == 401
+    r = client.post("/auth/token", data={"username": "op@x.ma", "password": PASSWORD})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0  # même le bon mot de passe
+    assert client.post("/auth/token", data={"username": "dpo@x.ma", "password": PASSWORD}).status_code == 200
+    with ctx.Session() as s:
+        assert "throttled" in [a.outcome for a in s.scalars(select(AuditLog))]
+
+
+def test_login_throttle_by_ip_and_window():
+    from anonymizer.service.security import LoginThrottle
+
+    t = LoginThrottle(max_failures=5, max_ip_failures=3, window_s=60)
+    for i in range(3):
+        t.failed(f"user{i}@x.ma", "1.2.3.4", now=0)
+    assert t.retry_after("autre@x.ma", "1.2.3.4", now=1) == 59  # pulvérisation depuis une IP
+    assert t.retry_after("autre@x.ma", "5.6.7.8", now=1) == 0
+    assert t.retry_after("autre@x.ma", "1.2.3.4", now=61) == 0  # fenêtre écoulée
+
+
+def test_purge_expired_jobs(api):
+    from datetime import timedelta
+
+    from anonymizer.service.db import now
+    from anonymizer.service.purge import purge_expired
+
+    client, ctx = api
+    h = auth(client, "op@x.ma")
+    job_id = upload(client, h, png_bytes()).json()["id"]
+    root = ctx.settings.storage_dir / "jobs" / job_id
+    assert any(root.rglob("*.anon.png"))
+
+    assert purge_expired(ctx) == 0  # pas encore échu
+    assert purge_expired(ctx, now() + timedelta(days=8)) == 1
+    assert not root.exists()
+    assert client.get(f"/jobs/{job_id}", headers=h).json()["status"] == "expired"
+    assert client.get(f"/jobs/{job_id}/result", headers=h).status_code == 410
+    assert client.get(f"/jobs/{job_id}/report", headers=h).status_code == 200  # trace gardée
+    assert purge_expired(ctx, now() + timedelta(days=9)) == 0
+
+
+def test_security_headers_and_docs_switch(tmp_path):
+    client, _ = make_client(tmp_path)
+    r = client.get("/healthz")
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["cache-control"] == "no-store"
+    assert client.get("/docs").status_code == 200
+    assert "frame-ancestors 'none'" in client.get("/review").headers["content-security-policy"]
+
+    closed, _ = make_client(tmp_path / "prod", docs=False)
+    assert closed.get("/docs").status_code == 404 and closed.get("/openapi.json").status_code == 404

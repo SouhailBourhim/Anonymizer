@@ -28,3 +28,90 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Porte qualité MLOps : vrais modèles, jeu synthétique reproductible, rappel >= 98 %.
+  quality:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install --upgrade pip "setuptools>=84.1"
+      - run: pip install -e ".[ocr]"
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ hashFiles('anonymizer/models.py') }}
+      - run: python -m anonymizer.models # vérifie le SHA-256, même depuis le cache
+      - run: python -m anonymizer.synth data/synth --n 30 --seed 0
+      - run: anonymize-eval data/synth --min-recall 0.98 -o metrics/synth.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics
+          path: metrics/
+
+  # DevSecOps : image construite, inventoriée, scannée, attaquée (ZAP), puis signée sur master.
+  container:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # publication de l'image signée (master seulement)
+      id-token: write # signature Cosign sans clé (OIDC)
+    env:
+      IMAGE: anonymizer:local
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t "$IMAGE" .
+      - name: SBOM (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: true
+      - name: Vulnérabilités de l'image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true # une faille sans correctif publié ne bloque pas
+          exit-code: "1"
+      - name: Démarrer la pile (compose)
+        run: |
+          # Secrets jetables, propres à ce job.
+          echo "ANON_JWT_SECRET=$(openssl rand -hex 32)" > .env
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
+          ANON_IMAGE="$IMAGE" docker compose up -d
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8000/healthz && exit 0; sleep 2; done
+          docker compose logs api; exit 1
+      - name: Scan dynamique (OWASP ZAP baseline)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: http://127.0.0.1:8000/review
+          rules_file_name: .zap/rules.tsv
+          allow_issue_writing: false
+          fail_action: true
+          cmd_options: -a -I
+      - if: always()
+        run: docker compose logs --no-color > compose.log; docker compose down -v
+      - name: Publier et signer (master)
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+        env:
+          REF: ghcr.io/${{ github.repository_owner }}/anonymizer
+        run: |
+          REF=$(echo "$REF" | tr '[:upper:]' '[:lower:]')
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$IMAGE" "$REF:${{ github.sha }}"
+          docker push "$REF:${{ github.sha }}"
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$REF:${{ github.sha }}")
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
+      - uses: sigstore/cosign-installer@v3
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+      - if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+        run: |
+          cosign sign --yes "$DIGEST"
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$DIGEST"

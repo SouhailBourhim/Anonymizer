@@ -9,19 +9,28 @@ import numpy as np
 from . import Detection
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# L'OCR lit souvent « @ » comme « 0 », « Q » ou « © » : on accepte ces lectures devant un domaine.
+EMAIL_OCR = re.compile(
+    r"[a-z][\w.+-]*?(?:[0Q©®]|(?<=\d)o)\s?[a-z][\w-]*\.(?:ma|com|fr|org|net|edu|gov|io|info|co)\b",
+    re.IGNORECASE,
+)
 # Mobile/fixe marocain : 0X XX XX XX XX ou +212 X XX XX XX XX
 PHONE_MA = re.compile(r"(?<![\w+])(?:\+212[\s.-]?|0)[5-7](?:[\s.-]?\d){8}(?!\d)")
-# CIN marocaine : 1 ou 2 lettres puis 5 à 6 chiffres
-CIN = re.compile(r"\b[A-Z]{1,2}\d{5,6}\b")
-IBAN_CANDIDATE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,32}\b")
+# CIN marocaine : 1 ou 2 lettres puis 5 à 6 chiffres. Pas de \b devant : l'OCR colle souvent les
+# mots (« CINJ106083 »).
+CIN = re.compile(r"[A-Z]{1,2}\d{5,6}(?!\d)")
+IBAN_CANDIDATE = re.compile(r"(?<!\d)[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,32}\b")
 
 # Plaques marocaines, lues par l'OCR (qui ne lit pas l'arabe : la lettre sort en « | », « 1 », « I »
 # ou disparaît). On exige que TOUTE la ligne soit une plaque, sinon les dates seraient masquées.
 _SEP = r"\s*[|/\\\-\[\]:.]\s*"
-_LETTER = r"(?:[\u0621-\u064A]|[A-Z]{1,2}|[|Il1!])"
+# Entre série et préfecture : 1 à 3 éléments parmi séparateurs, lettre (latine ou arabe) et « 1 »/« l »
+# isolés (un « | » mal lu). Un « 1 » collé aux chiffres n'en fait pas partie : « 1234516 » n'est pas
+# une plaque.
+_MIDDLE = r"(?:\s*(?:[|/\\\-\[\]:.!]|[\u0621-\u064A]|[A-Z]{1,2}|(?<=\s)[1l](?=\s))\s*){1,3}"
 PLATE_MA = [
     # Standard : 12345 | ب | 6  (série 1-5 chiffres, lettre, préfecture 1-2 chiffres)
-    re.compile(rf"\d{{1,5}}(?:{_SEP}{_LETTER}{_SEP}|{_SEP}|\s+{_LETTER}\s+)\d{{1,2}}"),
+    re.compile(rf"\d{{1,5}}{_MIDDLE}\d{{1,2}}"),
     # Immatriculation provisoire : WW 123456
     re.compile(r"(?:WW\s*-?\s*\d{4,6}|\d{4,6}\s*-?\s*WW)"),
     # Corps diplomatique / consulaire : 12 CD 34, 123-CMD-1
@@ -45,7 +54,7 @@ def iban_valid(s: str) -> bool:
 def find_sensitive(text: str) -> list[tuple[str, str]]:
     hits = [
         (label, m.group())
-        for label, rx in (("email", EMAIL), ("phone", PHONE_MA), ("cin", CIN))
+        for label, rx in (("email", EMAIL), ("email", EMAIL_OCR), ("phone", PHONE_MA), ("cin", CIN))
         for m in rx.finditer(text)
     ]
     for m in IBAN_CANDIDATE.finditer(text):
