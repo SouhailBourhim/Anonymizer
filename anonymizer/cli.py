@@ -4,9 +4,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from .detectors.face import HaarFaceDetector, YuNetFaceDetector
+from .detectors.factory import build_detectors
 from .inputs import InvalidInput
-from .models import MODELS_DIR, YUNET, fetch
+from .models import MODELS_DIR
 from .pipeline import process_file
 from .policy import load_policy
 
@@ -19,16 +19,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--out", type=Path, default=Path("out"))
     p.add_argument("--policy", type=Path, default=None)
     p.add_argument("--models-dir", type=Path, default=MODELS_DIR)
+    p.add_argument("--no-ocr", action="store_true", help="ne pas chercher de texte sensible")
     args = p.parse_args(argv)
 
     policy = load_policy(args.policy)
     try:
-        model = fetch(YUNET, args.models_dir)  # télécharge si absent, vérifie toujours l'empreinte
-        face = YuNetFaceDetector(model, policy["thresholds"]["face"]["low"])
+        # Télécharge le modèle si absent, vérifie toujours son empreinte.
+        detectors, verifiers = build_detectors(args.models_dir, policy, ocr=not args.no_ocr)
     except (OSError, RuntimeError) as e:  # URLError hérite d'OSError
         print(f"modèle indisponible : {e}", file=sys.stderr)
         return 2
-    detectors, verifiers = [face], [face, HaarFaceDetector()]
 
     if args.input.is_dir():
         root = args.input

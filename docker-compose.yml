@@ -1,0 +1,40 @@
+# docker compose up --build   (copier .env.example en .env et remplir les secrets d'abord)
+x-app: &app
+  build: .
+  environment:
+    ANON_JWT_SECRET: ${ANON_JWT_SECRET:?définir ANON_JWT_SECRET dans .env}
+    ANON_DATABASE_URL: postgresql+psycopg://anon:${POSTGRES_PASSWORD:?}@postgres/anon
+    ANON_BROKER_URL: redis://redis:6379/0
+    ANON_POLICY: /app/configs/policy.yaml
+  volumes:
+    - storage:/data
+  read_only: true # seul /data (fichiers des jobs) et /tmp sont inscriptibles
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  depends_on: [postgres, redis]
+
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker:
+    <<: *app
+    command: celery -A anonymizer.service.worker worker --loglevel=info --concurrency=2
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: anon
+      POSTGRES_DB: anon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  pgdata:
+  storage:
