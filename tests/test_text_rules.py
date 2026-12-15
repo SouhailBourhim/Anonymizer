@@ -29,6 +29,13 @@ def test_email_phone_cin():
     assert labels("CIN : AB123456") == ["cin"]
 
 
+def test_email_cut_by_frame_edge():
+    # La caméra coupe la ligne : l'extension (ou le domaine) manque, l'adresse reste identifiante.
+    assert labels("Contact : amine.bennani@exemp") == ["email"]
+    assert labels("Contact : amine.bennani@exemple.") == ["email"]
+    assert labels("ennani@exemple.ma") == ["email"]
+
+
 def test_no_false_hit_on_plain_text():
     assert find_sensitive("Réunion à 14h, salle 12, budget 2026") == []
 

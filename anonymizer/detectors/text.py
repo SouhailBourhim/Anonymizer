@@ -8,7 +8,8 @@ import numpy as np
 
 from . import Detection
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Extension facultative : une adresse coupée par le bord du cadre (« nom@exemp ») reste masquée.
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]*)*")
 # L'OCR lit souvent « @ » comme « 0 », « Q » ou « © » : on accepte ces lectures devant un domaine.
 EMAIL_OCR = re.compile(
     r"[a-z][\w.+-]*?(?:[0Q©®]|(?<=\d)o)\s?[a-z][\w-]*\.(?:ma|com|fr|org|net|edu|gov|io|info|co)\b",
