@@ -10,6 +10,7 @@ DEFAULT = {
     "thresholds": {c: {"low": 0.3, "high": 0.6} for c in CATEGORIES},
     "methods": {c: "box" for c in CATEGORIES},
     "padding": {"face": 0.4, "plate": 0.25, "text": 0.15},
+    "extra_plate_model": None,  # second modèle de plaques (.onnx), en plus de celui par défaut
 }
 
 
@@ -21,6 +22,7 @@ def load_policy(path: Path | None = None) -> dict:
             policy[key].update(data.get(key, {}))
         pad = data.get("padding", {})
         policy["padding"].update(pad if isinstance(pad, dict) else dict.fromkeys(CATEGORIES, pad))
+        policy["extra_plate_model"] = data.get("extra_plate_model")
     for c in CATEGORIES:
         t, m = policy["thresholds"][c], policy["methods"][c]
         if not 0 <= t["low"] <= t["high"] <= 1:

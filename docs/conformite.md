@@ -45,7 +45,7 @@ Mesures de ce risque dans ce projet :
   de synthèse, en partie dus au hasard) : à éviter pour une diffusion ; un flou léger est, lui,
   réidentifié à 100 %
   ([rapport](rapport.md#6-robustesse)) ;
-- le rappel n'est mesuré que sur données synthétiques, et reste sous 98 % pour les plaques inclinées
+- le rappel n'est mesuré que sur données synthétiques (et des photos de plaques étrangères), et reste sous 98 % pour les plaques inclinées
   ou bruitées et les textes en anglais ([détail](jeux-externes.md)) ; un jeu réel reste à constituer.
 
 ## Points à régler par le responsable de traitement

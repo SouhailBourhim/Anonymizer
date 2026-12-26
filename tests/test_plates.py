@@ -95,6 +95,22 @@ def test_evaluate_recall_and_misses(tmp_path):
     assert 0 < m["over_masking"] < 0.7  # la marge (40 % pour un visage) déborde
 
 
+def test_extra_plate_model_is_added(tmp_path):
+    from anonymizer.detectors.factory import build_detectors
+
+    f = tmp_path / "p.yaml"
+    f.write_text("extra_plate_model: absent.onnx")
+    if not (Path("models") / PLATE["file"]).is_file():
+        pytest.skip("modèle de plaques absent (python -m anonymizer.models)")
+    with pytest.raises(FileNotFoundError, match="extra_plate_model"):
+        build_detectors(Path("models"), load_policy(f), ocr=False)
+    f.write_text(f"extra_plate_model: {(Path('models') / PLATE['file']).as_posix()}")
+    detectors, verifiers = build_detectors(Path("models"), load_policy(f), ocr=False)
+    name = f"{Path(PLATE['file']).stem}@{PLATE['sha256'][:8]}"
+    assert name in [d.name for d in detectors] and name in [d.name for d in verifiers]
+    assert "yolov11n-plate-morsetechlab" in [d.name for d in detectors]  # en plus, pas à la place
+
+
 def test_real_plate_model_if_present():
     path = Path("models") / PLATE["file"]
     if not path.is_file():

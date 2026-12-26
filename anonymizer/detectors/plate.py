@@ -55,7 +55,8 @@ class YoloPlateDetector:
     name = "yolov11n-plate-morsetechlab"
     TILE = 2 * SIZE
 
-    def __init__(self, model_path: Path, min_score: float = 0.3):
+    def __init__(self, model_path: Path, min_score: float = 0.3, name: str = name):
+        self.name = name
         if not Path(model_path).is_file():
             raise FileNotFoundError(f"{model_path} absent : lancez `python -m anonymizer.models`")
         import onnxruntime as ort  # import tardif : seul ce détecteur en a besoin

@@ -3,8 +3,12 @@
     pip install "ultralytics>=8.3"          # AGPL-3.0, hors dépendances du service
     python training/train_plates.py data/plates_ma/data.yaml --epochs 100
 
-data.yaml au format Ultralytics, une seule classe `plate`. Le jeu (images de voitures réelles)
-reste hors Git : il est versionné avec DVC sur un remote privé.
+data.yaml au format Ultralytics, une seule classe `plate`. Un jeu d'images réelles reste hors Git :
+il est versionné avec DVC sur un remote privé.
+
+Attention à l'oubli : entraîné sur les seules plaques générées, le modèle passe de 98,4 % à 61,2 %
+sur des photos (docs/jeux-externes.md). L'ajouter au modèle par défaut (`extra_plate_model` dans la
+politique), ne pas le remplacer, sauf si le jeu contient aussi des photos variées.
 
 Le script part des poids publics (morsetechlab, YOLOv11n), entraîne, exporte en ONNX et affiche
 l'entrée PLATE à coller dans anonymizer/models.py. Mesurer ensuite le rappel sur le jeu de test

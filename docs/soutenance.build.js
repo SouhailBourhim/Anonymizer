@@ -146,11 +146,11 @@ function bullets(s, items, opts) {
 
 // 8. Limites
 {
-  const s = content("Le rappel réel reste à mesurer : toutes nos mesures portent sur des images de synthèse");
+  const s = content("Le rappel réel reste à mesurer : seules des plaques étrangères l'ont été sur photos (98,4 %)");
   bullets(s, [
-    ["Données : ", "aucun jeu réel annoté ; noms et adresses en anglais : environ 50 %."],
+    ["Données : ", "ni visages ni plaques marocaines réels ; textes en anglais : ≈ 50 %."],
     ["Arabe : ", "l'OCR ne le lit pas ; un nom en arabe sur une CIN n'est pas détecté."],
-    ["Plaques : ", "86,5 % si inclinées et bruitées ; modèle AGPL à réentraîner (script prêt)."],
+    ["Plaques : ", "réentraîné sur images générées : 100 % sur ce style, mais 61 % sur photos. Gardé en complément."],
     ["Vidéo : ", "≈ 0,5 s par image sur CPU ; image : 1,6 s."],
   ], { x: M, y: 1.3, w: 9, h: 3.7 });
 }

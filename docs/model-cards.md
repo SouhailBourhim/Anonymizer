@@ -1,7 +1,8 @@
 # Fiches modèles
 
 Chaque modèle est récupéré à une URL figée et vérifié par SHA-256 à chaque chargement
-([anonymizer/models.py](../anonymizer/models.py)). Aucun n'a été réentraîné dans ce projet.
+([anonymizer/models.py](../anonymizer/models.py)). Le modèle de plaques a une variante
+réentraînée, optionnelle et locale (plus bas).
 
 Mesures communes : jeu synthétique reproductible (`python -m anonymizer.synth data/synth --n 30 --seed 0`),
 rappel = part des zones dont au moins 90 % de la surface est masquée.
@@ -36,8 +37,19 @@ rappel = part des zones dont au moins 90 % de la surface est masquée.
 | Licence | **AGPL-3.0** : un service exposé à des tiers doit publier son code source. À remplacer (ou réentraîner sur une base non AGPL) avant tout usage commercial fermé. |
 | Rôle | Détecteur et vérificateur des plaques ; images > 1 280 px découpées en tuiles |
 | Entraînement | Plaques diverses, pas spécifiquement marocaines |
-| Mesuré ici | Rappel plaques 100 % (31/31) sur le jeu interne ; **86,5 % (173/200)** sur plaques marocaines générées, inclinées et bruitées ([détail](jeux-externes.md)). Avec l'OCR comme second avis et un second passage sur image débruitée. |
-| Limites | Pas d'ajustement au format marocain (script prêt : [training/train_plates.py](../training/train_plates.py), faute de données annotées). Plaques inclinées ou bruitées : 13,5 % manquées. De nuit : non mesuré. |
+| Mesuré ici | Rappel plaques 100 % (31/31) sur le jeu interne ; **86,5 % (173/200)** sur plaques marocaines générées, inclinées et bruitées ; **98,4 % (299/304)** sur photos de plaques étrangères ([détail](jeux-externes.md)). Avec l'OCR comme second avis et un second passage sur image débruitée. |
+| Limites | Pas d'ajustement au format marocain. Plaques inclinées ou bruitées : 13,5 % manquées. De nuit : non mesuré. |
+
+### Variante réentraînée (optionnelle, locale)
+
+| | |
+| --- | --- |
+| Fichier | `data/plates_ma/plaques-ma.onnx`, SHA-256 `068038ab…` ; **non distribué** |
+| Entraînement | 30 époques sur 9 600 plaques marocaines **générées** (jeu sans licence), [training/train_plates.py](../training/train_plates.py) |
+| Licence | AGPL-3.0 (modèle de départ), jeu sans licence : usage local seulement |
+| Rôle | En plus du modèle par défaut, via `extra_plate_model` ([policy.plaques-ma.yaml](../configs/policy.plaques-ma.yaml)) |
+| Mesuré ici | 100 % (200/200) sur plaques générées ; **61,2 % seul sur photos** : ne jamais l'utiliser seul |
+| Limites | A appris le style du générateur ; aucun gain constaté sur photos |
 
 ## RapidOCR (PP-OCRv3) — lecture du texte
 

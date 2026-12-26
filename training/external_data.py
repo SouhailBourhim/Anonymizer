@@ -2,6 +2,8 @@
 
 python training/external_data.py faces  BRUT/faces  data/ext    # Face Synthetics (Microsoft, R-UDA)
 python training/external_data.py plates BRUT/plates data/ext    # plaques marocaines générées
+python training/external_data.py plates-train BRUT/plates-all data/plates_ma   # pour train_plates.py
+python training/external_data.py photos BRUT/plates-photos data/ext          # vraies photos (CC BY 4.0)
 python training/external_data.py invoices BRUT/fatura data/ext  # factures FATURA (CC BY 4.0)
 python training/external_data.py mrz BRUT/docxpand data/ext     # MRZ de DocXPand (CC BY-NC-SA)
 
@@ -13,7 +15,9 @@ pas toutes. Sources et conditions : docs/jeux-externes.md.
 """
 
 import json
+import random
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -75,6 +79,36 @@ def plates(raw: Path, out: Path) -> None:
         write(out / "plaques-ma", p.stem, cv2.imread(str(p)), boxes)
 
 
+def plates_train(raw: Path, out: Path) -> None:
+    """Jeu d'entraînement Ultralytics (classe unique). Validation = les 200 plaques de réglage (graine 0),
+    test = les 200 plaques de mesure (graine 1) : aucune des deux ne sert à entraîner."""
+    names = sorted(p.stem for p in (raw / "imgs").glob("*.png"))
+    val = set(random.Random(0).sample(names, 200))
+    test = set(random.Random(1).sample([n for n in names if n not in val], 200))
+    for n in names:
+        split = "val" if n in val else "test" if n in test else "train"
+        for sub in ("images", "labels"):
+            (out / sub / split).mkdir(parents=True, exist_ok=True)
+        shutil.copy(raw / "imgs" / f"{n}.png", out / "images" / split)
+        rows = []
+        for line in (raw / "anns" / f"{n}.txt").read_text().splitlines():
+            y0, x0, y1, x1, h, w = (int(v) for v in line.split(",")[1:7])
+            rows.append(f"0 {(x0 + x1) / 2 / w:.6f} {(y0 + y1) / 2 / h:.6f} {(x1 - x0) / w:.6f} {(y1 - y0) / h:.6f}\n")
+        (out / "labels" / split / f"{n}.txt").write_text("".join(rows))
+    (out / "data.yaml").write_text(
+        f"path: {out.resolve().as_posix()}\ntrain: images/train\nval: images/val\ntest: images/test\nnames: [plate]\n",
+        encoding="utf-8")
+
+
+def photos(raw: Path, out: Path) -> None:
+    """Vraies photos (partie « test » au format COCO, décompressée) : 300 images tirées au sort."""
+    coco = json.loads((raw / "_annotations.coco.json").read_text(encoding="utf-8"))
+    for im in random.Random(0).sample(coco["images"], 300):
+        name = Path(im["file_name"]).name
+        boxes = [("plate", a["bbox"]) for a in coco["annotations"] if a["image_id"] == im["id"]]
+        write(out / "plaques-photos", Path(name).stem, cv2.imread(str(raw / name)), boxes)
+
+
 def line_boxes(lines: list[str], x0: float, y0: float, w: float, h: float):
     """FATURA annote des blocs : on les redécoupe en lignes, largeur au prorata du texte (Arial)."""
     from PIL import ImageFont
@@ -131,4 +165,4 @@ def mrz(raw: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    {"faces": faces, "plates": plates, "invoices": invoices, "mrz": mrz}[sys.argv[1]](Path(sys.argv[2]), Path(sys.argv[3]))
+    {"faces": faces, "plates": plates, "plates-train": plates_train, "photos": photos, "invoices": invoices, "mrz": mrz}[sys.argv[1]](Path(sys.argv[2]), Path(sys.argv[3]))

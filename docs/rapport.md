@@ -83,13 +83,20 @@ utilisées pour les réglages, sauf la MRZ ([méthode, sources et licences](jeux
 | --- | --- | --- | --- |
 | Visages (3 tailles) | 476 | 86,3 % | **99,8 %** |
 | Plaques marocaines inclinées et bruitées | 200 | 68,5 % | **86,5 %** |
+| Plaques étrangères, vraies photos | 304 | non mesuré | **98,4 %** |
 | Téléphones (factures) | 74 | 10,8 % | **100 %** |
 | MRZ de pièces d'identité | 232 | 2,2 % | **98,7 %** |
 | Noms / adresses en anglais (factures) | 74 / 274 | 52,7 % / 49,6 % | 55,4 % / 52,6 % |
 
 L'objectif de 98 % est atteint sur les visages, les téléphones et la MRZ. Il ne l'est **pas** sur les plaques
 difficiles ni sur les documents en anglais. Prix à payer : la marge des visages passe à 40 %, et le
-sur-masquage y monte de 36 % à 65 % environ. Aucun jeu réel n'a été mesuré.
+sur-masquage y monte de 36 % à 65 % environ. Seules les plaques ont été
+mesurées sur de vraies photos, non marocaines.
+
+**Réentraînement.** Le modèle de plaques, réentraîné sur 9 600 plaques générées, atteint 100 % sur ce
+type d'images mais tombe de 98,4 % à 61,2 % sur les photos : il a oublié les plaques ordinaires.
+Utilisé **en plus** du modèle par défaut, il ne fait rien perdre (100 % et 98,4 %), sans gain sur
+photos. Il reste donc optionnel et local ([détail](jeux-externes.md#réentraînement-du-modèle-de-plaques)).
 
 ## 6. Robustesse
 
@@ -161,7 +168,7 @@ entre deux détections stables.
 | EF7 rapport JSON et PDF | Fait |
 | EF8 originaux chiffrés | Fait (optionnel, durée de la revue) |
 | EF9 authentification, rôles, audit | Fait |
-| Rappel > 98 % | Atteint sur le jeu interne (100 %), les visages (99,8 %) et la MRZ (98,7 %) de synthèse ; **non atteint** sur plaques difficiles (86,5 %) et textes en anglais ; non mesuré sur données réelles |
+| Rappel > 98 % | Atteint sur le jeu interne (100 %), les visages (99,8 %) et la MRZ (98,7 %) de synthèse ; **non atteint** sur plaques difficiles (86,5 % par défaut) et textes en anglais ; sur photos réelles, seulement mesuré pour des plaques étrangères (98,4 %) |
 | MLOps (MLflow, DVC, porte qualité) | Fait ; supervision Prometheus/Grafana |
 | DevSecOps (Bandit, gitleaks, pip-audit, Syft, Trivy, Cosign, ZAP, STRIDE) | Fait |
 
@@ -170,6 +177,6 @@ entre deux détections stables.
 1. **Données réelles** : constituer un jeu annoté (visages variés, plaques marocaines, documents
    en arabe) et mesurer rappel et robustesse dessus. C'est la condition d'une mise en production.
 2. **Arabe** : ajouter un modèle OCR qui lit l'arabe.
-3. **Plaques** : 86,5 % sur plaques inclinées et bruitées ; réentraîner sur des plaques marocaines (script prêt) et sortir du modèle AGPL.
+3. **Plaques** : réentraîner sur de vraies photos marocaines, mélangées à des photos variées pour éviter l'oubli constaté, et sortir du modèle AGPL.
 4. **Vidéo** : accélérer (GPU, vérification échantillonnée) et permettre l'ajout de zones en revue.
 5. **Clé EF8** : la tenir dans un KMS plutôt que dans l'environnement.

@@ -19,8 +19,8 @@ stages:
     deps:
     - path: anonymizer
       hash: md5
-      md5: 1852ff9e8a9987593646a023d3d2f02d.dir
-      size: 120966
+      md5: c9f1f29bb8f4fb274fddb1b1a68a83e2.dir
+      size: 121518
       nfiles: 35
     - path: data/synth
       hash: md5

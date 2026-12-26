@@ -172,5 +172,44 @@
         }
       }
     }
+  },
+  "plaques-photos": {
+    "apres": {
+      "recall": 0.9836,
+      "over_masking": 0.6487,
+      "by_category": {
+        "plate": {
+          "n": 304,
+          "protected": 299,
+          "recall": 0.9836
+        }
+      }
+    }
+  },
+  "plaques-photos+reentraine": {
+    "apres": {
+      "recall": 0.9836,
+      "over_masking": 0.6798,
+      "by_category": {
+        "plate": {
+          "n": 304,
+          "protected": 299,
+          "recall": 0.9836
+        }
+      }
+    }
+  },
+  "plaques-ma+reentraine": {
+    "apres": {
+      "recall": 1.0,
+      "over_masking": 0.5288,
+      "by_category": {
+        "plate": {
+          "n": 200,
+          "protected": 200,
+          "recall": 1.0
+        }
+      }
+    }
   }
 }

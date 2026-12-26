@@ -4,6 +4,7 @@ import logging
 from pathlib import Path
 
 from ..models import PLATE, YUNET, fetch
+from ..report import sha256
 from .face import HaarFaceDetector, YuNetFaceDetector
 from .plate import YoloPlateDetector
 from .text import OcrTextDetector, rapid_ocr, spacy_ner
@@ -18,6 +19,14 @@ def build_detectors(models_dir: Path, policy: dict, ocr: bool = True):
     plate = YoloPlateDetector(fetch(PLATE, models_dir), policy["thresholds"]["plate"]["low"])
     # Plaques : l'OCR (format marocain) sert de second avis indépendant du YOLO.
     detectors, verifiers = [face, plate], [face, HaarFaceDetector(), plate]
+    if extra := policy.get("extra_plate_model"):
+        path = Path(extra)
+        if not path.is_file():
+            raise FileNotFoundError(f"{path} absent (extra_plate_model de la politique)")
+        # Modèle local, sans empreinte publiée : son début de SHA-256 figure dans chaque rapport.
+        local = YoloPlateDetector(path, policy["thresholds"]["plate"]["low"], f"{path.stem}@{sha256(path)[:8]}")
+        detectors.append(local)
+        verifiers.append(local)
     if ocr:
         try:
             ner = spacy_ner()
