@@ -1,0 +1,132 @@
+{
+  "box": {
+    "none": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 0,
+      "mean_cos": -0.077,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.0
+    },
+    "sharpen": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 0,
+      "mean_cos": -0.078,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.0
+    },
+    "smooth": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 0,
+      "mean_cos": -0.077,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.0
+    }
+  },
+  "pixelate": {
+    "none": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 5,
+      "mean_cos": 0.173,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.031
+    },
+    "sharpen": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 1,
+      "mean_cos": 0.125,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.006
+    },
+    "smooth": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 12,
+      "mean_cos": 0.203,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.074
+    }
+  },
+  "blur": {
+    "none": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 2,
+      "mean_cos": 0.078,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.012
+    },
+    "sharpen": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 1,
+      "mean_cos": 0.076,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.006
+    },
+    "smooth": {
+      "faces": 162,
+      "redetected": 0,
+      "reidentified": 2,
+      "mean_cos": 0.054,
+      "redetected_rate": 0.0,
+      "reidentified_rate": 0.012
+    }
+  },
+  "clear": {
+    "none": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 1.0,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    },
+    "sharpen": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 0.942,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    },
+    "smooth": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 0.959,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    }
+  },
+  "light-blur": {
+    "none": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 0.963,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    },
+    "sharpen": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 0.97,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    },
+    "smooth": {
+      "faces": 162,
+      "redetected": 162,
+      "reidentified": 162,
+      "mean_cos": 0.932,
+      "redetected_rate": 1.0,
+      "reidentified_rate": 1.0
+    }
+  }
+}

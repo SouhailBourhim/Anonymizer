@@ -41,10 +41,12 @@ diffusion évaluée au cas par cas (par exemple par une analyse d'impact).
 
 Mesures de ce risque dans ce projet :
 - la boîte noire, méthode par défaut, est irréversible ;
-- pixellisation et flou fort ont résisté aux attaques testées (0 % de réidentification), mais
-  laissent voir qu'une personne est là ; un flou léger est, lui, réidentifié à 100 %
+- pixellisation et flou fort laissent un doute (7,4 % et 1,2 % de rapprochements sur 162 visages
+  de synthèse, en partie dus au hasard) : à éviter pour une diffusion ; un flou léger est, lui,
+  réidentifié à 100 %
   ([rapport](rapport.md#6-robustesse)) ;
-- le rappel n'est mesuré que sur données synthétiques ; un jeu réel annoté reste à constituer.
+- le rappel n'est mesuré que sur données synthétiques, et reste sous 98 % pour les plaques inclinées
+  ou bruitées et les textes en anglais ([détail](jeux-externes.md)) ; un jeu réel reste à constituer.
 
 ## Points à régler par le responsable de traitement
 

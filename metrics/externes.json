@@ -1,0 +1,176 @@
+{
+  "faces-grands": {
+    "avant": {
+      "recall": 0.8895,
+      "over_masking": 0.3691,
+      "by_category": {
+        "face": {
+          "n": 172,
+          "protected": 153,
+          "recall": 0.8895
+        }
+      }
+    },
+    "apres": {
+      "recall": 0.9942,
+      "over_masking": 0.6536,
+      "by_category": {
+        "face": {
+          "n": 172,
+          "protected": 171,
+          "recall": 0.9942
+        }
+      }
+    }
+  },
+  "faces-moyens": {
+    "avant": {
+      "recall": 0.8779,
+      "over_masking": 0.3573,
+      "by_category": {
+        "face": {
+          "n": 172,
+          "protected": 151,
+          "recall": 0.8779
+        }
+      }
+    },
+    "apres": {
+      "recall": 1.0,
+      "over_masking": 0.6454,
+      "by_category": {
+        "face": {
+          "n": 172,
+          "protected": 172,
+          "recall": 1.0
+        }
+      }
+    }
+  },
+  "faces-petits": {
+    "avant": {
+      "recall": 0.8106,
+      "over_masking": 0.3336,
+      "by_category": {
+        "face": {
+          "n": 132,
+          "protected": 107,
+          "recall": 0.8106
+        }
+      }
+    },
+    "apres": {
+      "recall": 1.0,
+      "over_masking": 0.6193,
+      "by_category": {
+        "face": {
+          "n": 132,
+          "protected": 132,
+          "recall": 1.0
+        }
+      }
+    }
+  },
+  "plaques-ma": {
+    "avant": {
+      "recall": 0.685,
+      "over_masking": 0.4368,
+      "by_category": {
+        "plate": {
+          "n": 200,
+          "protected": 137,
+          "recall": 0.685
+        }
+      }
+    },
+    "apres": {
+      "recall": 0.865,
+      "over_masking": 0.5193,
+      "by_category": {
+        "plate": {
+          "n": 200,
+          "protected": 173,
+          "recall": 0.865
+        }
+      }
+    }
+  },
+  "factures": {
+    "avant": {
+      "recall": 0.5463,
+      "over_masking": 0.6677,
+      "by_category": {
+        "adresse": {
+          "n": 274,
+          "protected": 136,
+          "recall": 0.4964
+        },
+        "email": {
+          "n": 107,
+          "protected": 106,
+          "recall": 0.9907
+        },
+        "nom": {
+          "n": 74,
+          "protected": 39,
+          "recall": 0.527
+        },
+        "telephone": {
+          "n": 74,
+          "protected": 8,
+          "recall": 0.1081
+        }
+      }
+    },
+    "apres": {
+      "recall": 0.69,
+      "over_masking": 0.7913,
+      "by_category": {
+        "adresse": {
+          "n": 274,
+          "protected": 144,
+          "recall": 0.5255
+        },
+        "email": {
+          "n": 107,
+          "protected": 106,
+          "recall": 0.9907
+        },
+        "nom": {
+          "n": 74,
+          "protected": 41,
+          "recall": 0.5541
+        },
+        "telephone": {
+          "n": 74,
+          "protected": 74,
+          "recall": 1.0
+        }
+      }
+    }
+  },
+  "mrz": {
+    "avant": {
+      "recall": 0.0216,
+      "over_masking": 0.3511,
+      "by_category": {
+        "mrz": {
+          "n": 232,
+          "protected": 5,
+          "recall": 0.0216
+        }
+      }
+    },
+    "apres": {
+      "recall": 0.9871,
+      "over_masking": 0.5911,
+      "by_category": {
+        "mrz": {
+          "n": 232,
+          "protected": 229,
+          "recall": 0.9871
+        }
+      }
+    }
+  }
+}

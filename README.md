@@ -90,7 +90,7 @@ depuis une IP) en 15 minutes, l'API répond 429. Le journal d'audit ne contient 
 | EF2 visages | YuNet (OpenCV Zoo), Haar en vérification |
 | EF4 vidéo | MP4 ; suivi IoU, interpolation des trous, marge de 0,5 s avant/après chaque piste, vérification de chaque image ; son supprimé |
 | EF2 plaques | YOLOv11n plaques (ONNX, tuiles pour les petites plaques) + OCR au format marocain (standard, WW, CD) en second avis ; fine-tuning marocain : `training/train_plates.py` |
-| EF2 texte sensible | RapidOCR + règles (email, téléphone MA, CIN, IBAN mod 97, adresses, champs d'identité) + NER spaCy (noms) ; l'arabe n'est pas lu |
+| EF2 texte sensible | RapidOCR + règles (email, téléphone MA et étranger, CIN, MRZ, IBAN mod 97, adresses, champs d'identité) + NER spaCy (noms) ; l'arabe n'est pas lu |
 | EF3 politique par type | `box` (défaut), `pixelate`, `blur` (fort + bruit) |
 | EF5 métadonnées | réencodage sans métadonnées + vérification |
 | EF6 faible confiance | zone grise masquée **et** job mis en revue ; page `/review` (DPO, admin) |
@@ -119,7 +119,10 @@ modèles et du jeu, et les rappels (base `mlflow.db` locale, ou `MLFLOW_TRACKING
 
 En CI, le job `quality` télécharge les vrais modèles, génère 30 images synthétiques (plaques,
 emails, téléphones, CIN, IBAN, lignes neutres) et échoue si le rappel passe sous 98 %. Il ne
-couvre pas les visages : il n'y a aucun visage réel dans le dépôt.
+couvre pas les visages : il n'y a aucun visage dans le dépôt.
+
+Sur quatre jeux synthétiques publics : visages 99,8 %, MRZ 98,7 %, mais **plaques inclinées et
+bruitées 86,5 %** et noms/adresses en anglais environ 50 % ([détail](docs/jeux-externes.md)).
 
 ## Tests d'attaque
 
@@ -164,8 +167,9 @@ cosign verify ghcr.io/<propriétaire>/anonymizer:<sha> \
   (`training/train_plates.py`) et la mesure sur un jeu marocain annoté restent à faire.
 - Les visages restent détectés par YuNet + Haar : RetinaFace n'est pas intégré.
 - L'OCR ne lit pas l'arabe : un nom en arabe (CIN, enseigne) n'est pas détecté.
-- Rappel et robustesse ne sont mesurés que sur données synthétiques ou de démonstration (2 visages).
-
+- Rappel et robustesse ne sont mesurés que sur données synthétiques, jamais sur un jeu réel.
+- Rappel sous 98 % pour les plaques inclinées ou bruitées et les noms et adresses en anglais
+  ([détail](docs/jeux-externes.md)).
 - Vidéo : environ 0,5 s par image sur CPU avec l'OCR (détection et vérification de chaque image).
   Une vidéo de 10 minutes prend donc plus d'une heure ; prévoir un GPU ou `--no-ocr`.
 - La revue ne peut pas ajouter de zone sur une vidéo : le relecteur la rejette.

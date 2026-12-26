@@ -47,7 +47,7 @@ ZIP         │           plaques,      zone grise)   pixelate,    relancés sur
 | --- | --- | --- |
 | Visages | YuNet (OpenCV Zoo) | Haar |
 | Plaques | YOLOv11n plaques (ONNX ; tuiles au-delà de 1 280 px) | OCR + format marocain (standard, WW, diplomatique) |
-| Texte | RapidOCR (PP-OCRv3) + règles : email (tolérant aux erreurs d'OCR), téléphone MA, CIN, IBAN (mod 97), adresse, champ d'identité | NER spaCy (noms de personnes) |
+| Texte | RapidOCR (PP-OCRv3) + règles : email (tolérant aux erreurs d'OCR), téléphone (MA et étranger), CIN, MRZ, IBAN (mod 97), adresse, champ d'identité | NER spaCy (noms de personnes) |
 
 Détails, licences et limites : [fiches modèles](model-cards.md).
 
@@ -63,17 +63,33 @@ IBAN, noms en capitales, adresses, et lignes neutres pour mesurer le sur-masquag
 | Texte | 55 | 55 | 100 % |
 | **Total** | **86** | **86** | **100 %** |
 
-- **Sur-masquage** : 61 % de la surface masquée est hors des zones annotées. Ce sont les marges
-  (15 % de chaque côté), pas des fausses détections : toutes les détections recouvrent une zone
+- **Sur-masquage** : 68 % de la surface masquée est hors des zones annotées. Ce sont les marges
+  (15 % pour le texte, 25 % pour les plaques), pas des fausses détections : toutes les détections recouvrent une zone
   annotée. Sans marge, le rappel tombe à 71 % (les boîtes OCR sont plus serrées que les zones) :
   la marge est le prix du rappel.
 - **Porte qualité en CI** : le job `quality` refait cette mesure à chaque push, avec les vrais
   modèles, et échoue sous 98 %.
 - **Suivi** : DVC (`dvc repro`) rejoue génération et mesure ; MLflow garde politique, empreintes
   des modèles et du jeu, et métriques de chaque mesure.
-- **Ce qui n'est pas mesuré** : les visages (aucun visage annoté dans le dépôt) et tout jeu réel.
-  Le chiffre de 100 % porte sur des images synthétiques faciles ; il valide la chaîne, pas la
-  performance en conditions réelles.
+- **Limite** : ce 100 % porte sur des images faciles, générées par le projet. Il valide la chaîne,
+  pas la performance.
+
+### Jeux synthétiques externes
+
+Quatre jeux publics annotés, faits par d'autres, donnent une mesure plus sévère, sur des images non
+utilisées pour les réglages, sauf la MRZ ([méthode, sources et licences](jeux-externes.md)) :
+
+| Jeu | Zones | Avant réglage | Après |
+| --- | --- | --- | --- |
+| Visages (3 tailles) | 476 | 86,3 % | **99,8 %** |
+| Plaques marocaines inclinées et bruitées | 200 | 68,5 % | **86,5 %** |
+| Téléphones (factures) | 74 | 10,8 % | **100 %** |
+| MRZ de pièces d'identité | 232 | 2,2 % | **98,7 %** |
+| Noms / adresses en anglais (factures) | 74 / 274 | 52,7 % / 49,6 % | 55,4 % / 52,6 % |
+
+L'objectif de 98 % est atteint sur les visages, les téléphones et la MRZ. Il ne l'est **pas** sur les plaques
+difficiles ni sur les documents en anglais. Prix à payer : la marge des visages passe à 40 %, et le
+sur-masquage y monte de 36 % à 65 % environ. Aucun jeu réel n'a été mesuré.
 
 ## 6. Robustesse
 
@@ -89,19 +105,22 @@ Deux témoins vérifient que le test sait voir une fuite : visage laissé en cla
 
 | Méthode | Redétection (pire cas) | Réidentification (pire cas) | Cosinus moyen (pire cas) |
 | --- | --- | --- | --- |
-| box | 0 % | 0 % | 0,09 |
-| pixelate | 50 % | 0 % | 0,16 |
-| blur (fort + bruit) | 50 % | 0 % | 0,15 |
+| box | 0 % | 0 % | −0,08 |
+| pixelate | 0 % | **7,4 %** | 0,20 |
+| blur (fort + bruit) | 0 % | **1,2 %** | 0,08 |
 | *témoin : en clair* | 100 % | 100 % | 1,00 |
-| *témoin : flou léger* | 100 % | 100 % | 0,77 |
+| *témoin : flou léger* | 100 % | 100 % | 0,93 |
 
 Lecture :
-- les trois méthodes du projet empêchent la réidentification, alors qu'un flou léger, souvent
-  utilisé, ne protège rien ;
-- pixellisation et flou laissent voir qu'il y a une personne (redétection 50 %) : ils cachent qui,
-  pas qui est là. La boîte noire cache les deux, d'où son choix par défaut.
+- seule la boîte noire ne donne aucun rapprochement, d'où son choix par défaut ; un flou léger,
+  souvent utilisé, ne protège rien ;
+- pixellisation et flou fort dépassent le seuil pour quelques visages. À lire avec prudence : deux
+  visages **différents** de ce jeu le dépassent déjà dans 5,8 % des cas, donc une partie de ces
+  rapprochements est due au hasard. On ne peut pas pour autant les déclarer sûrs.
 
-Limite : **2 visages seulement** (images de test d'OpenCV). La commande s'applique telle quelle à
+Mesuré sur 162 visages de synthèse (Face Synthetics), marge de 40 %. Une première mesure sur
+2 photos donnait 0 % pour les trois méthodes : l'échantillon était trop petit pour voir ces cas.
+Aucun visage réel en nombre n'a été testé. La commande s'applique telle quelle à
 un vrai jeu (`anonymize-attack data/faces/`) et échoue si la boîte noire laisse une
 réidentification.
 
@@ -142,7 +161,7 @@ entre deux détections stables.
 | EF7 rapport JSON et PDF | Fait |
 | EF8 originaux chiffrés | Fait (optionnel, durée de la revue) |
 | EF9 authentification, rôles, audit | Fait |
-| Rappel > 98 % | 100 % sur jeu synthétique ; **non mesuré sur données réelles** |
+| Rappel > 98 % | Atteint sur le jeu interne (100 %), les visages (99,8 %) et la MRZ (98,7 %) de synthèse ; **non atteint** sur plaques difficiles (86,5 %) et textes en anglais ; non mesuré sur données réelles |
 | MLOps (MLflow, DVC, porte qualité) | Fait ; supervision Prometheus/Grafana |
 | DevSecOps (Bandit, gitleaks, pip-audit, Syft, Trivy, Cosign, ZAP, STRIDE) | Fait |
 
@@ -151,6 +170,6 @@ entre deux détections stables.
 1. **Données réelles** : constituer un jeu annoté (visages variés, plaques marocaines, documents
    en arabe) et mesurer rappel et robustesse dessus. C'est la condition d'une mise en production.
 2. **Arabe** : ajouter un modèle OCR qui lit l'arabe.
-3. **Plaques** : réentraîner sur des plaques marocaines (script prêt) et sortir du modèle AGPL.
+3. **Plaques** : 86,5 % sur plaques inclinées et bruitées ; réentraîner sur des plaques marocaines (script prêt) et sortir du modèle AGPL.
 4. **Vidéo** : accélérer (GPU, vérification échantillonnée) et permettre l'ajout de zones en revue.
 5. **Clé EF8** : la tenir dans un KMS plutôt que dans l'environnement.

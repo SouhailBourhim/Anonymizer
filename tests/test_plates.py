@@ -69,6 +69,17 @@ def _dataset(root: Path, n: int = 3):
         (root / "labels" / f"{i}.txt").write_text("0 0.2 0.2 0.2 0.2\n1 0.75 0.75 0.3 0.1\n")
 
 
+def test_padding_number_or_per_type(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text("padding: 0.1")
+    assert load_policy(f)["padding"] == {"face": 0.1, "plate": 0.1, "text": 0.1}
+    f.write_text("padding: {face: 0.5}")
+    assert load_policy(f)["padding"] == {**load_policy()["padding"], "face": 0.5}
+    f.write_text("padding: {text: 2}")
+    with pytest.raises(ValueError, match="padding de text"):
+        load_policy(f)
+
+
 def test_evaluate_recall_and_misses(tmp_path):
     _dataset(tmp_path)
     face_only = FakeDetector([("face", (10, 10, 20, 20), 0.9)], only_if_visible=True)
@@ -81,7 +92,7 @@ def test_evaluate_recall_and_misses(tmp_path):
                         only_if_visible=True)
     m = evaluate(tmp_path, [both], [both], load_policy(), ["face", "plate"])
     assert m["recall"] == 1.0  # la zone grise est masquée : elle compte comme protégée
-    assert 0 < m["over_masking"] < 0.5  # la marge de 15 % déborde un peu
+    assert 0 < m["over_masking"] < 0.7  # la marge (40 % pour un visage) déborde
 
 
 def test_real_plate_model_if_present():

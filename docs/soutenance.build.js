@@ -85,41 +85,41 @@ function bullets(s, items, opts) {
 
 // 5. Résultat : rappel
 {
-  const s = content("La marge de 15 % fait passer le rappel de 71 % à 100 %, au prix d'un sur-masquage de 61 %",
-    "Jeu synthétique reproductible : 30 images, 86 zones (31 plaques, 55 lignes de texte), graine 0");
-  s.addChart(pres.charts.BAR, [{ name: "Rappel (%)", labels: ["Sans marge", "Marge 15 %"], values: [71, 100] }], {
-    x: M, y: 1.25, w: 5.2, h: 3.8, barDir: "col", chartColors: [C.accent], showValue: true,
-    dataLabelFormatCode: "0", dataLabelFontSize: 16, dataLabelColor: C.body, showLegend: false,
+  const s = content("Sur des jeux externes, les visages passent de 86 % à 99,8 % ; les plaques difficiles restent à 86,5 %",
+    "Jeux synthétiques : Face Synthetics (Wood et al., 2021), plate-detector, FATURA2, DocXPand-25k. Images de test, sauf MRZ.");
+  s.addChart(pres.charts.BAR, [
+    { name: "Avant réglage", labels: ["Visages", "Plaques MA", "Téléphones", "MRZ"], values: [86.3, 68.5, 10.8, 2.2] },
+    { name: "Après", labels: ["Visages", "Plaques MA", "Téléphones", "MRZ"], values: [99.8, 86.5, 100, 98.7] }], {
+    x: M, y: 1.25, w: 5.4, h: 3.8, barDir: "col", chartColors: ["B8C4D0", C.accent], showValue: true,
+    dataLabelFormatCode: "0.0", dataLabelFontSize: 11, dataLabelColor: C.body, showLegend: true, legendPos: "t", legendFontSize: 13,
     valAxisMinVal: 0, valAxisMaxVal: 120, valAxisMajorUnit: 20, valGridLine: { color: "E2E8F0", size: 0.5 }, catGridLine: { style: "none" },
     catAxisLabelFontSize: 15, valAxisLabelFontSize: 12, catAxisLabelColor: C.body, valAxisLabelColor: C.muted,
     showValAxisTitle: true, valAxisTitle: "Rappel (%)", valAxisTitleFontSize: 12, valAxisTitleColor: C.muted });
-  s.addText("≥ 98 % exigé : atteint", { x: 3.35, y: 3.0, w: 2.1, h: 0.4, fontSize: 14, fontFace: F.face, color: "7A5200", bold: true,
-    fill: { color: C.highlight }, line: { color: "E6C800", pt: 1 }, align: "center", valign: "middle", margin: 0 });
   s.addText("À retenir", { x: 6.0, y: 1.3, w: 3.5, h: 0.4, fontSize: F.h2, fontFace: F.face, color: C.accent, bold: true, margin: 0 });
   bullets(s, [
-    ["Aucune fausse détection : ", "le sur-masquage vient des marges."],
-    ["Porte en CI : ", "échec sous 98 % à chaque push."],
-    ["Limite : ", "images synthétiques, aucun visage."],
+    ["Objectif 98 % : ", "non atteint sur plaques inclinées et textes en anglais."],
+    ["Prix : ", "marge visage de 40 %, sur-masquage ≈ 65 %."],
+    ["Jeu interne : ", "100 % (86 zones), contrôlé en CI à chaque push."],
   ], { x: 6.0, y: 1.8, w: 3.5, h: 3.2, fontSize: 16 });
 }
 
 // 6. Robustesse
 {
-  const s = content("La boîte noire résiste à toutes les attaques testées ; un flou léger est réidentifié à 100 %",
-    "SFace, seuil cosinus 0,363 (Zhong et al., 2021) ; attaques : netteté, lissage (McPherson et al., 2016). 2 visages.");
-  s.addChart(pres.charts.BAR, [{ name: "Similarité", labels: ["Boîte noire", "Pixellisation", "Flou fort", "Flou léger", "En clair"],
-    values: [0.09, 0.16, 0.15, 0.77, 1.0] }], {
-    x: M, y: 1.25, w: 5.6, h: 3.8, barDir: "col", chartColors: [C.accent], showValue: true, dataLabelFormatCode: "0.00",
-    dataLabelFontSize: 13, dataLabelColor: C.body, showLegend: false, valAxisMinVal: 0, valAxisMaxVal: 1.2, valAxisMajorUnit: 0.2,
+  const s = content("Seule la boîte noire résiste à toutes les attaques ; un flou léger est réidentifié à 100 %",
+    "SFace, seuil cosinus 0,363 (Zhong et al., 2021) ; attaques : netteté, lissage (McPherson et al., 2016). 162 visages de synthèse.");
+  s.addChart(pres.charts.BAR, [{ name: "Réidentification (%)", labels: ["Boîte noire", "Pixellisation", "Flou fort", "Flou léger", "En clair"],
+    values: [0, 7.4, 1.2, 100, 100] }], {
+    x: M, y: 1.25, w: 5.6, h: 3.8, barDir: "col", chartColors: [C.accent], showValue: true, dataLabelFormatCode: "0.0",
+    dataLabelFontSize: 13, dataLabelColor: C.body, showLegend: false, valAxisMinVal: 0, valAxisMaxVal: 120, valAxisMajorUnit: 20,
     valGridLine: { color: "E2E8F0", size: 0.5 }, catGridLine: { style: "none" }, catAxisLabelFontSize: 12,
     valAxisLabelFontSize: 11, catAxisLabelColor: C.body, valAxisLabelColor: C.muted,
-    showValAxisTitle: true, valAxisTitle: "Similarité au visage original (pire attaque)", valAxisTitleFontSize: 11, valAxisTitleColor: C.muted });
-  s.addText("Seuil SFace 0,363 : au-dessus, même personne", { x: 1.25, y: 2.3, w: 2.9, h: 0.55, fontSize: 13, fontFace: F.face, color: "7A5200", bold: true,
+    showValAxisTitle: true, valAxisTitle: "Visages réidentifiés, pire attaque (%)", valAxisTitleFontSize: 11, valAxisTitleColor: C.muted });
+  s.addText("Hasard : 5,8 % entre visages différents", { x: 1.25, y: 2.3, w: 2.6, h: 0.55, fontSize: 13, fontFace: F.face, color: "7A5200", bold: true,
     fill: { color: C.highlight }, line: { color: "E6C800", pt: 1 }, align: "center", valign: "middle", margin: 0 });
   s.addText("À retenir", { x: 6.4, y: 1.3, w: 3.1, h: 0.4, fontSize: F.h2, fontFace: F.face, color: C.accent, bold: true, margin: 0 });
   bullets(s, [
-    ["Nos 3 méthodes : ", "0 % de réidentification."],
-    ["Pixellisation et flou : ", "le visage reste détectable (50 %)."],
+    ["Boîte noire : ", "0 % sur 162 visages."],
+    ["Pixellisation et flou fort : ", "quelques rapprochements, proches du hasard."],
     ["D'où : ", "boîte noire par défaut."],
   ], { x: 6.4, y: 1.8, w: 3.1, h: 3.2, fontSize: 16 });
 }
@@ -146,11 +146,11 @@ function bullets(s, items, opts) {
 
 // 8. Limites
 {
-  const s = content("Le rappel réel reste à mesurer : sans jeu annoté marocain, 100 % ne valide que la chaîne");
+  const s = content("Le rappel réel reste à mesurer : toutes nos mesures portent sur des images de synthèse");
   bullets(s, [
-    ["Données : ", "aucun visage ni document réel annoté ; robustesse mesurée sur 2 visages."],
+    ["Données : ", "aucun jeu réel annoté ; noms et adresses en anglais : environ 50 %."],
     ["Arabe : ", "l'OCR ne le lit pas ; un nom en arabe sur une CIN n'est pas détecté."],
-    ["Plaques : ", "modèle AGPL non ajusté au Maroc (script d'entraînement prêt)."],
+    ["Plaques : ", "86,5 % si inclinées et bruitées ; modèle AGPL à réentraîner (script prêt)."],
     ["Vidéo : ", "≈ 0,5 s par image sur CPU ; image : 1,6 s."],
   ], { x: M, y: 1.3, w: 9, h: 3.7 });
 }
@@ -163,9 +163,9 @@ function bullets(s, items, opts) {
   s.addShape(pres.shapes.RECTANGLE, { x: M, y: 0.75, w: 9, h: 0.04, fill: { color: C.accent }, line: { color: C.accent } });
   s.addText([
     { text: "1. Masquer au moindre doute, puis revérifier : ", options: { bold: true, breakLine: false } },
-    { text: "100 % de rappel sur le jeu synthétique, contrôlé à chaque push.", options: { breakLine: true } },
+    { text: "99,8 % de rappel sur les visages de synthèse, 86,5 % sur les plaques difficiles.", options: { breakLine: true } },
     { text: "2. La boîte noire est le seul masque sûr : ", options: { bold: true, breakLine: false } },
-    { text: "aucune réidentification, et le visage n'est plus détectable.", options: { breakLine: true } },
+    { text: "aucune réidentification sur 162 visages de synthèse.", options: { breakLine: true } },
     { text: "3. Prêt techniquement, pas encore validé : ", options: { bold: true, breakLine: false } },
     { text: "il manque un jeu réel annoté (visages, plaques marocaines, arabe).", options: { breakLine: true } },
   ], { x: M, y: 1.0, w: 9, h: 3.4, fontSize: 19, fontFace: F.face, color: "FFFFFF", paraSpaceAfter: 18, valign: "top", margin: 0 });
@@ -180,14 +180,18 @@ function bullets(s, items, opts) {
   const refs = [
     "Honnibal, M., Montani, I., Van Landeghem, S. & Boyd, A. (2020). spaCy: Industrial-strength Natural Language Processing in Python. Zenodo.",
     "Jocher, G. & Qiu, J. (2024). Ultralytics YOLO11. Modèle plaques : morsetechlab/yolov11-license-plate-detection (Hugging Face).",
+    "Lerouge, J. et al. (2024). DocXPand-25k: a large and diverse benchmark dataset for identity documents analysis. arXiv:2407.20662.",
     "Li, C. et al. (2022). PP-OCRv3: More Attempts for the Improvement of Ultra Lightweight OCR System. arXiv:2206.03001.",
+    "Limam, M., Dhiaf, M. & Kessentini, Y. (2023). FATURA: A Multi-Layout Invoice Image Dataset. arXiv:2311.11856.",
+    "Moutawwakil, I. plate-detector (plaques marocaines générées). github.com/IlyasMoutawwakil/plate-detector.",
     "McPherson, R., Shokri, R. & Shmatikov, V. (2016). Defeating Image Obfuscation with Deep Learning. arXiv:1609.00408.",
+    "Wood, E. et al. (2021). Fake It Till You Make It: Face analysis in the wild using synthetic data alone. arXiv:2109.15102.",
     "Wu, W., Peng, H. & Yu, S. (2023). YuNet: A Tiny Millisecond-level Face Detector. Machine Intelligence Research, 20(5), 656–665.",
     "Zhong, Y. et al. (2021). SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition. IEEE Transactions on Image Processing, 30, 2587–2598.",
     "Loi n° 09‑08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel (2009), Maroc.",
   ];
   s.addText(refs.map((r) => ({ text: r, options: { breakLine: true } })), {
-    x: M, y: 0.9, w: 9, h: 4.4, fontSize: 12, fontFace: F.face, color: C.body, paraSpaceAfter: 8, valign: "top", margin: 0 });
+    x: M, y: 0.9, w: 9, h: 4.5, fontSize: 12, fontFace: F.face, color: C.body, paraSpaceAfter: 4, valign: "top", margin: 0 });
 }
 
 pres.writeFile({ fileName: OUT }).then(() => console.log("écrit", OUT));

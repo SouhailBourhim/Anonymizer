@@ -29,6 +29,22 @@ def test_email_phone_cin():
     assert labels("CIN : AB123456") == ["cin"]
 
 
+def test_foreign_phone():
+    assert labels("Tel:+(008)693-8168") == ["phone"]
+    assert labels("+33 1 23 45 67 89") == ["phone"]
+    assert labels("Tél : 01 23 45 67 89") == ["phone"]
+    assert labels("Total + 12.50, hôtel 2026") == []
+
+
+def test_mrz():
+    # Spécimens OACI 9303 (personne fictive)
+    for line in ("P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<", "L898902C36UTO7408122F1204159ZE184226B<<<<<10",
+                 "I<UTOD231458907<<<<<<<<<<<<<<<", "ERIKSSON << ANNA < MARIA <<<<<<", "7408122F1204159UTO1234567890123"):
+        assert "mrz" in labels(line), line
+    assert labels("ROYAUME DU MAROC CARTE NATIONALE") == []
+    assert labels("if a < b and c < d") == []
+
+
 def test_email_cut_by_frame_edge():
     # La caméra coupe la ligne : l'extension (ou le domaine) manque, l'adresse reste identifiante.
     assert labels("Contact : amine.bennani@exemp") == ["email"]

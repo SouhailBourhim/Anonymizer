@@ -36,13 +36,13 @@ def anonymize(img: np.ndarray, detectors: list[Detector], verifiers: list[Detect
         d.status = status_for(d.score, d.category, policy)
         if d.status != "ignored":  # la zone grise est masquée aussi, puis signalée pour revue
             d.method = policy["methods"][d.category]
-            apply(out, d.box, d.method, policy["padding"])
+            apply(out, d.box, d.method, policy["padding"][d.category])
 
     # Vérification croisée : ce qu'un détecteur voit encore est recouvert d'une boîte noire.
     caught = verify(out, verifiers, policy)
     for d in caught:
         d.status, d.method = "remasked", "box"
-        apply(out, d.box, "box", policy["padding"])
+        apply(out, d.box, "box", policy["padding"][d.category])
     residual = verify(out, verifiers, policy) if caught else []
     return out, detections, caught, residual
 

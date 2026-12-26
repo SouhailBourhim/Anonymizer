@@ -19,8 +19,8 @@ stages:
     deps:
     - path: anonymizer
       hash: md5
-      md5: 10bef51f688dbf1a4a7ea3cc3d6af682.dir
-      size: 119470
+      md5: 1852ff9e8a9987593646a023d3d2f02d.dir
+      size: 120966
       nfiles: 35
     - path: data/synth
       hash: md5
@@ -38,7 +38,10 @@ stages:
           face: box
           plate: box
           text: box
-        padding: 0.15
+        padding:
+          face: 0.4
+          plate: 0.25
+          text: 0.15
         thresholds:
           face:
             low: 0.3
@@ -52,5 +55,5 @@ stages:
     outs:
     - path: metrics/synth.json
       hash: md5
-      md5: 55b1713fd3af2f9959d5de0fdfed264b
+      md5: f0110a51d7a9043e6287441870f1bb25
       size: 303

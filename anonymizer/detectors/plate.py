@@ -73,6 +73,10 @@ class YoloPlateDetector:
     def detect(self, img: np.ndarray) -> list[Detection]:
         h, w = img.shape[:2]
         boxes, scores = self._run(img)
+        # Second regard sans le bruit du capteur : le modèle seul rate les plaques sur image granuleuse.
+        b, s = self._run(cv2.medianBlur(img, 5))
+        boxes += b
+        scores += s
         if max(h, w) > self.TILE:
             for x, y, tw, th in tiles(h, w, self.TILE):
                 b, s = self._run(img[y : y + th, x : x + tw], x, y)
