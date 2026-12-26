@@ -206,21 +206,21 @@ def anonymize_video(
             continue
         t.method = policy["methods"][t.category]
         for f, box in track_boxes(t, hold, n).items():
-            masks[f].append((box, t.method))
+            masks[f].append((box, t.method, policy["padding"][t.category]))
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
     caught_frames = residual_frames = caught_boxes = 0
     try:
         for i, frame in enumerate(_frames(src, max_frames)):
-            for box, method in masks[i]:
-                apply(frame, box, method, policy["padding"])
+            for box, method, pad in masks[i]:
+                apply(frame, box, method, pad)
             caught = verify(frame, verifiers, policy)
             if caught:
                 caught_frames += 1
                 caught_boxes += len(caught)
                 for d in caught:
-                    apply(frame, d.box, "box", policy["padding"])
+                    apply(frame, d.box, "box", policy["padding"][d.category])
                 residual_frames += bool(verify(frame, verifiers, policy))
             writer.write(frame)
     finally:

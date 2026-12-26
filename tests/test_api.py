@@ -215,7 +215,7 @@ def test_low_confidence_needs_review_then_approve_with_extra_box(tmp_path):
 
     img = np.array(Image.open(io.BytesIO(client.get(f"/jobs/{job_id}/result", headers=op).content)))
     assert not img[40:50, 50:60].any()  # zone ajoutée par le relecteur
-    assert img[0:5, 0:5].all()
+    assert img[50:, :40].all()  # hors des zones et de leur marge
     report = client.get(f"/jobs/{job_id}/report", headers=op).json()
     assert report["review"]["decision"] == "approve" and report["review"]["added"] == 1
     assert report["detections"][-1]["category"] == "manual"

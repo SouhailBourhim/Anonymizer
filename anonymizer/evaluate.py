@@ -60,7 +60,7 @@ def evaluate(root: Path, detectors: list[Detector], verifiers: list[Detector], p
         mask = np.zeros((h, w), bool)
         for d in [*detections, *caught]:
             if d.status != "ignored":
-                x0, y0, x1, y1 = padded_box(d.box, mask.shape, 0.0 if d.status == "remasked" else policy["padding"])
+                x0, y0, x1, y1 = padded_box(d.box, mask.shape, policy["padding"][d.category])
                 mask[y0:y1, x0:x1] = True
         gt_mask = np.zeros((h, w), bool)
         for category, box in read_labels(root / "labels" / f"{img_path.stem}.txt", classes, w, h):
@@ -110,7 +110,8 @@ def log_mlflow(experiment: str, metrics: dict, policy: dict, dataset: Path, repo
     with mlflow.start_run():
         mlflow.log_params({
             "dataset": dataset.name, "dataset_sha256": dataset_fingerprint(dataset),
-            "padding": policy["padding"], "cover": metrics["cover_threshold"],
+            "cover": metrics["cover_threshold"],
+            **{f"padding_{c}": v for c, v in policy["padding"].items()},
             **{f"{c}_{k}": v for c, t in policy["thresholds"].items() for k, v in t.items()},
             **{f"method_{c}": m for c, m in policy["methods"].items()},
             **{f"model_{spec['file']}": spec["sha256"][:16] for spec in ALL},

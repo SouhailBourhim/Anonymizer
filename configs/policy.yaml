@@ -13,5 +13,6 @@ methods:
   plate: box
   text: box
 
-# Marge ajoutée autour de chaque boîte (fraction de sa taille)
-padding: 0.15
+# Marge ajoutée autour de chaque boîte (fraction de sa taille) ; un nombre seul vaut pour tous les types.
+# Visage : le détecteur s'arrête aux sourcils ; 0.4 couvre front, barbe et profil (docs/jeux-externes.md).
+padding: {face: 0.4, plate: 0.25, text: 0.15}

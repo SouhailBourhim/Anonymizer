@@ -17,9 +17,18 @@ EMAIL_OCR = re.compile(
 )
 # Mobile/fixe marocain : 0X XX XX XX XX ou +212 X XX XX XX XX
 PHONE_MA = re.compile(r"(?<![\w+])(?:\+212[\s.-]?|0)[5-7](?:[\s.-]?\d){8}(?!\d)")
+# Numéro étranger : indicatif « + », ou n'importe quelle suite de chiffres annoncée par « Tél ».
+PHONE_INTL = re.compile(
+    r"\+\s?\(?\d{1,4}\)?(?:[\s.-]?\(?\d\)?){6,12}(?!\d)|\bt[eé]l\w*\.?\s*:?\s*[+(\d][\d\s().-]{6,}",
+    re.IGNORECASE,
+)
 # CIN marocaine : 1 ou 2 lettres puis 5 à 6 chiffres. Pas de \b devant : l'OCR colle souvent les
 # mots (« CINJ106083 »).
 CIN = re.compile(r"[A-Z]{1,2}\d{5,6}(?!\d)")
+# Zone lisible par machine (CNIE, passeport) : nom, naissance et numéro sur 2 ou 3 lignes de 30 à 44
+# caractères. Au moins deux chevrons, ou une longue suite sans espace quand la ligne n'en a pas.
+MRZ = re.compile(r"(?=(?:[A-Z0-9]*[<«]){2})[A-Z0-9<«]{20,}")
+MRZ_PLAIN = re.compile(r"(?<!\S)(?=[A-Z]*\d)[A-Z0-9<«]{28,}(?!\S)")
 IBAN_CANDIDATE = re.compile(r"(?<!\d)[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,32}\b")
 
 # Plaques marocaines, lues par l'OCR (qui ne lit pas l'arabe : la lettre sort en « | », « 1 », « I »
@@ -87,10 +96,12 @@ def _looks_like_name(span: str) -> bool:
 def find_sensitive(text: str, ner: Ner | None = None) -> list[tuple[str, str]]:
     hits = [
         (label, m.group())
-        for label, rx in (("email", EMAIL), ("email", EMAIL_OCR), ("phone", PHONE_MA), ("cin", CIN),
+        for label, rx in (("email", EMAIL), ("email", EMAIL_OCR), ("phone", PHONE_MA), ("phone", PHONE_INTL), ("cin", CIN),
                           ("adresse", ADDRESS), ("identite", IDENTITY_FIELD))
         for m in rx.finditer(text)
     ]
+    hits += [("mrz", m.group()) for m in MRZ.finditer(text.replace(" ", ""))]  # l'OCR y met des espaces
+    hits += [("mrz", m.group()) for m in MRZ_PLAIN.finditer(text)]
     hits += [("personne", name) for name in (ner(text) if ner else [])]
     for m in IBAN_CANDIDATE.finditer(text):
         compact = m.group().replace(" ", "")

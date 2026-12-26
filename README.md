@@ -89,8 +89,8 @@ depuis une IP) en 15 minutes, l'API répond 429. Le journal d'audit ne contient 
 | EF1 import image / dossier / ZIP | fait : type réel, taille, dimensions ; ZIP protégé (traversée, bombe, nombre) |
 | EF2 visages | YuNet (OpenCV Zoo), Haar en vérification |
 | EF4 vidéo | MP4 ; suivi IoU, interpolation des trous, marge de 0,5 s avant/après chaque piste, vérification de chaque image ; son supprimé |
-| EF2 plaques | YOLOv11n plaques (ONNX, tuiles pour les petites plaques) + OCR au format marocain (standard, WW, CD) en second avis ; fine-tuning marocain : `training/train_plates.py` |
-| EF2 texte sensible | RapidOCR + règles (email, téléphone MA, CIN, IBAN mod 97, adresses, champs d'identité) + NER spaCy (noms) ; l'arabe n'est pas lu |
+| EF2 plaques | YOLOv11n plaques (ONNX, tuiles pour les petites plaques) + OCR au format marocain (standard, WW, CD) en second avis ; modèle réentraîné optionnel (`extra_plate_model`) |
+| EF2 texte sensible | RapidOCR + règles (email, téléphone MA et étranger, CIN, MRZ, IBAN mod 97, adresses, champs d'identité) + NER spaCy (noms) ; l'arabe n'est pas lu |
 | EF3 politique par type | `box` (défaut), `pixelate`, `blur` (fort + bruit) |
 | EF5 métadonnées | réencodage sans métadonnées + vérification |
 | EF6 faible confiance | zone grise masquée **et** job mis en revue ; page `/review` (DPO, admin) |
@@ -119,7 +119,10 @@ modèles et du jeu, et les rappels (base `mlflow.db` locale, ou `MLFLOW_TRACKING
 
 En CI, le job `quality` télécharge les vrais modèles, génère 30 images synthétiques (plaques,
 emails, téléphones, CIN, IBAN, lignes neutres) et échoue si le rappel passe sous 98 %. Il ne
-couvre pas les visages : il n'y a aucun visage réel dans le dépôt.
+couvre pas les visages : il n'y a aucun visage dans le dépôt.
+
+Sur quatre jeux synthétiques publics : visages 99,8 %, MRZ 98,7 %, mais **plaques inclinées et
+bruitées 86,5 %** et noms/adresses en anglais environ 50 % ([détail](docs/jeux-externes.md)).
 
 ## Tests d'attaque
 
@@ -160,12 +163,15 @@ cosign verify ghcr.io/<propriétaire>/anonymizer:<sha> \
 
 - Le détecteur de plaques est un modèle public (morsetechlab, licence **AGPL-3.0**, révision figée)
   entraîné sur des plaques variées, pas spécifiquement marocaines, et ses métriques publiées sont
-  surestimées (fuite entre entraînement et test signalée par l'auteur). Le fine-tuning marocain
-  (`training/train_plates.py`) et la mesure sur un jeu marocain annoté restent à faire.
+  surestimées (fuite entre entraînement et test signalée par l'auteur). Réentraîné sur des plaques
+  marocaines générées, il oublie les photos ordinaires (61 %) : cette variante s'ajoute, elle ne
+  remplace pas. La mesure sur de vraies plaques marocaines reste à faire.
 - Les visages restent détectés par YuNet + Haar : RetinaFace n'est pas intégré.
 - L'OCR ne lit pas l'arabe : un nom en arabe (CIN, enseigne) n'est pas détecté.
-- Rappel et robustesse ne sont mesurés que sur données synthétiques ou de démonstration (2 visages).
-
+- Rappel et robustesse ne sont mesurés que sur données synthétiques, sauf les plaques, aussi mesurées
+  sur 304 plaques étrangères en photo (98,4 %).
+- Rappel sous 98 % pour les plaques inclinées ou bruitées et les noms et adresses en anglais
+  ([détail](docs/jeux-externes.md)).
 - Vidéo : environ 0,5 s par image sur CPU avec l'OCR (détection et vérification de chaque image).
   Une vidéo de 10 minutes prend donc plus d'une heure ; prévoir un GPU ou `--no-ocr`.
 - La revue ne peut pas ajouter de zone sur une vidéo : le relecteur la rejette.

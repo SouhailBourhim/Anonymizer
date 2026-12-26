@@ -21,6 +21,7 @@ import numpy as np
 from .inputs import load_image
 from .methods import METHODS, padded_box
 from .models import MODELS_DIR, SFACE, YUNET, fetch
+from .policy import DEFAULT
 from .video import iou
 
 REID_THRESHOLD = 0.363  # cosinus, SFace (OpenCV Zoo)
@@ -72,7 +73,7 @@ def cosine(a: np.ndarray, b: np.ndarray) -> float:
     return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
 
 
-def evaluate(images: list[Path], faces, methods=(*METHODS, *CONTROLS), pad: float = 0.15) -> dict:
+def evaluate(images: list[Path], faces, methods=(*METHODS, *CONTROLS), pad: float = DEFAULT["padding"]["face"]) -> dict:
     masks = {**METHODS, **CONTROLS}
     stats = {m: {a: {"faces": 0, "redetected": 0, "reidentified": 0, "cos": []} for a in ATTACKS}
              for m in methods}

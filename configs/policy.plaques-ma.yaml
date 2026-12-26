@@ -1,0 +1,3 @@
+# Politique par défaut + modèle de plaques réentraîné sur les plaques marocaines générées.
+# Modèle local, non distribué (jeu d'entraînement sans licence) : docs/jeux-externes.md.
+extra_plate_model: data/plates_ma/plaques-ma.onnx

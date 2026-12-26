@@ -44,7 +44,7 @@ Hugging Face / GitHub (poids des modèles) ──▶ build de l'image
 | Outil | Ce qu'il bloque |
 | --- | --- |
 | ruff, Bandit | Défauts de code et motifs dangereux en Python |
-| pip-audit | Dépendances avec failles connues |
+| pip-audit | Dépendances avec failles connues ; exception unique et documentée : CVE-2026-137940 (Pillow `ImageMath`, inutilisé, sans correctif) |
 | gitleaks | Secrets dans l'historique Git |
 | `anonymize-eval` | Rappel < 98 % sur le jeu synthétique |
 | Syft | Produit le SBOM (SPDX) de l'image |

@@ -9,7 +9,8 @@ CATEGORIES = ("face", "plate", "text")
 DEFAULT = {
     "thresholds": {c: {"low": 0.3, "high": 0.6} for c in CATEGORIES},
     "methods": {c: "box" for c in CATEGORIES},
-    "padding": 0.15,
+    "padding": {"face": 0.4, "plate": 0.25, "text": 0.15},
+    "extra_plate_model": None,  # second modèle de plaques (.onnx), en plus de celui par défaut
 }
 
 
@@ -19,15 +20,17 @@ def load_policy(path: Path | None = None) -> dict:
         data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
         for key in ("thresholds", "methods"):
             policy[key].update(data.get(key, {}))
-        policy["padding"] = data.get("padding", policy["padding"])
+        pad = data.get("padding", {})
+        policy["padding"].update(pad if isinstance(pad, dict) else dict.fromkeys(CATEGORIES, pad))
+        policy["extra_plate_model"] = data.get("extra_plate_model")
     for c in CATEGORIES:
         t, m = policy["thresholds"][c], policy["methods"][c]
         if not 0 <= t["low"] <= t["high"] <= 1:
             raise ValueError(f"seuils invalides pour {c} : {t}")
         if m not in METHODS:
             raise ValueError(f"méthode inconnue pour {c} : {m}")
-    if not 0 <= policy["padding"] <= 1:
-        raise ValueError("padding doit être entre 0 et 1")
+        if not 0 <= policy["padding"][c] <= 1:
+            raise ValueError(f"padding de {c} : doit être entre 0 et 1")
     return policy
 
 

@@ -55,7 +55,8 @@ class YoloPlateDetector:
     name = "yolov11n-plate-morsetechlab"
     TILE = 2 * SIZE
 
-    def __init__(self, model_path: Path, min_score: float = 0.3):
+    def __init__(self, model_path: Path, min_score: float = 0.3, name: str = name):
+        self.name = name
         if not Path(model_path).is_file():
             raise FileNotFoundError(f"{model_path} absent : lancez `python -m anonymizer.models`")
         import onnxruntime as ort  # import tardif : seul ce détecteur en a besoin
@@ -73,6 +74,10 @@ class YoloPlateDetector:
     def detect(self, img: np.ndarray) -> list[Detection]:
         h, w = img.shape[:2]
         boxes, scores = self._run(img)
+        # Second regard sans le bruit du capteur : le modèle seul rate les plaques sur image granuleuse.
+        b, s = self._run(cv2.medianBlur(img, 5))
+        boxes += b
+        scores += s
         if max(h, w) > self.TILE:
             for x, y, tw, th in tiles(h, w, self.TILE):
                 b, s = self._run(img[y : y + th, x : x + tw], x, y)
